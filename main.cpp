@@ -1,7 +1,7 @@
 #include<iostream>
 using namespace std;
 
-struct WALLET {
+struct ACCOUNT {
 	unsigned long int address;
 	string owner_name;
 	int public_key;
