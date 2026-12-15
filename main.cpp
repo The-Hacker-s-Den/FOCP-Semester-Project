@@ -2,12 +2,16 @@
 #include<ctime>
 #include<vector> // to make array for users
 #include<chrono>
+#include<string>
+#include<cstdlib>
 using namespace std;
 
 int main_menu();
 int welcome();
 int initialize_blockchain();
 int get_time();
+bool account_number_exists(unsigned long int number);
+void create_account(string name, int starting_balance);
 int initialize_accounts();
 
 int hour, minute, seconds, day, month, year;
@@ -181,19 +185,33 @@ int initialize_blockchain() {
 	system("pause");
 	return 0;
 }
+bool account_number_exists(unsigned long int number) {
+	for (size_t i = 0; i < users.size();i++) {
+		if (users[i].account_number == number)
+			return true;
+	}
+	return false;
+}
+void create_account(string name, int starting_balance) {
+	ACCOUNT acc = ACCOUNT();
+	do {
+		acc.account_number = rand() % 9000 + 1000;
+	} while (account_number_exists(acc.account_number));
+	acc.owner_name = name;
+	acc.balance = starting_balance;
+	acc.private_key = rand() % 9000 + 1000;
+	acc.public_key = (acc.private_key * 7) % 10007;
+	users.push_back(acc);
+	cout << name << " | Account No: " << acc.account_number << " | Balance: " << acc.balance << " PAW Coins" << endl;
+}
 int initialize_accounts() {
 	cout << "\nInitializing accounts..." << endl;
 
-	srand(time(0)); // Seed the random number generator with the current time)
-
-	//Shelter Manager's Account
-
-	users.push_back(ACCOUNT());
-	users[0].account_number = rand() % 8999 + 1000;// Generate a random 4-digit account number
-	users[0].owner_name = "Shelter Manager";
-
-	// Add code to initialize accounts here
-	cout << "Accounts initialized." << endl <<endl;
+	srand(static_cast<unsigned int>(time(0)));
+	create_account("Shelter Manager", 1000);
+	create_account("Veterinarian", 1000);
+	create_account("Welfare Officer", 1000);
+	cout << "Accounts initialized." << endl << endl;
 	return 0;
 }
 
