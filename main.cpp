@@ -68,6 +68,44 @@ vector <BLOCK> blocks;
 
 BLOCKCHAIN the_block_chain;
 
+int main() {
+	int main_menu_choice;
+	system("cls");
+	bool first_run = false;
+	if (first_run == false) {
+		welcome();
+		initialize_blockchain();
+		first_run = true;
+	}
+	do {
+		system("cls");
+		welcome();
+		main_menu_choice = main_menu();
+		if (main_menu_choice == 1) {
+			cout << "Create Account selected." << endl;
+		}
+		else if (main_menu_choice == 2) {
+			cout << "Login selected." << endl;
+		}
+		else if (main_menu_choice == 3) {
+			cout << "Make Transaction selected." << endl;
+		}
+		else if (main_menu_choice == 4) {
+			cout << "Register a pet selected." << endl;
+		}
+		else if (main_menu_choice == 5) {
+			cout << "View Blockchain selected." << endl;
+		}
+		else if (main_menu_choice == 6) {
+			cout << "Exiting the program." << endl;
+		}
+		else {
+			cout << "Invalid choice. Please try again." << endl;
+			system("pause");
+		}
+	} while (main_menu_choice != 6);
+}
+
 int get_time() {
 	auto now = chrono::system_clock::now();
 	time_t time_now = chrono::system_clock::to_time_t(now);
@@ -159,40 +197,3 @@ int initialize_accounts() {
 	return 0;
 }
 
-int main() {
-	int main_menu_choice;
-	system("cls");
-	bool first_run = false;
-	if (first_run == false) {
-		welcome();
-		initialize_blockchain();
-		first_run = true;
-	}
-	do {
-		system("cls");
-		welcome();
-		main_menu_choice = main_menu();
-		if (main_menu_choice == 1) {
-			cout << "Create Account selected." << endl;
-		}
-		else if (main_menu_choice == 2) {
-			cout << "Login selected." << endl;
-		}
-		else if (main_menu_choice == 3) {
-			cout << "Make Transaction selected." << endl;
-		}
-		else if (main_menu_choice == 4) {
-			cout << "Register a pet selected." << endl;
-		}
-		else if (main_menu_choice == 5) {
-			cout << "View Blockchain selected." << endl;
-		}
-		else if (main_menu_choice == 6) {
-			cout << "Exiting the program." << endl;
-		}
-		else {
-			cout << "Invalid choice. Please try again." << endl;
-			system("pause");
-		}
-	} while (main_menu_choice != 6);
-}
