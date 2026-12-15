@@ -22,6 +22,8 @@ struct ACCOUNT {
 	int public_key;
 	int private_key;
 	int balance;
+	string role;
+	string password;
 };
 
 struct TIMEE{
@@ -41,8 +43,19 @@ struct TRANSACTION {
 	int fee;
 	TIMEE timestamp;
 	char signature_status;
+	int pet_id;
+	int match_score;
+	int approval_count;
 };
 
+struct PET {
+	int pet_id;
+	string name;
+	string species;
+	unsigned long int owner_account;
+	bool flagged;
+	int activity_level;
+};
 struct BLOCK {
 	unsigned long int index;
 	unsigned long int block_id;
@@ -54,7 +67,8 @@ struct BLOCK {
 	int transaction_count;
 	int transaction_hash[10];
 	TIMEE timestamp;
-	char hash[64];
+	string previous_hash;
+	string hash;
 	BLOCK* next_block;
 };
 
@@ -69,6 +83,7 @@ struct BLOCKCHAIN {
 vector <ACCOUNT> users;
 vector <TRANSACTION> transactions;
 vector <BLOCK> blocks;
+vector <PET> pets;
 
 BLOCKCHAIN the_block_chain;
 
@@ -212,6 +227,9 @@ int initialize_accounts() {
 	create_account("Veterinarian", 1000);
 	create_account("Welfare Officer", 1000);
 	cout << "Accounts initialized." << endl << endl;
+	users[0].role = "Manager";
+	users[1].role = "Vet";
+	users[2].role = "Officer";
 	return 0;
 }
 
