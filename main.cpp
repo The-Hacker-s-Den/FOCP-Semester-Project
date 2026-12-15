@@ -4,6 +4,8 @@
 #include<chrono>
 #include<string>
 #include<cstdlib>
+#include<sstream>
+#include<iomanip>
 using namespace std;
 
 int main_menu();
@@ -86,6 +88,9 @@ vector <BLOCK> blocks;
 vector <PET> pets;
 
 BLOCKCHAIN the_block_chain;
+
+string paw_hash(string data);
+string block_to_string(const BLOCK& b);
 
 int main() {
 	int main_menu_choice;
@@ -188,9 +193,13 @@ int initialize_blockchain() {
 	get_time();
 
 	blocks[0].timestamp = { seconds, minute, hour, day, month, year }; // Initialize with a default timestamp
+	blocks[0].previous_hash = "0";
+	blocks[0].hash = paw_hash(block_to_string(blocks[0]));
+
 	cout << "Genesis Block created at: " << blocks[0].timestamp.day << "/" << blocks[0].timestamp.month << "/" << blocks[0].timestamp.year << " " << blocks[0].timestamp.hour << ":" << blocks[0].timestamp.minute << ":" << blocks[0].timestamp.seconds << endl;
 
 	cout << "Genesis Block created with ID: " << blocks[0].block_id << endl;
+	cout << "Genesis Hash: " << blocks[0].hash << endl;
 
 
 
@@ -232,4 +241,22 @@ int initialize_accounts() {
 	users[2].role = "Officer";
 	return 0;
 }
-
+string paw_hash(string data) {
+	const unsigned long long seed = 378944654;
+	unsigned long long h = 0;
+	for (size_t i = 0 ; i<data.size();i++) {
+		h += static_cast<unsigned char>(data[i]) * (i + 1);
+		h ^= seed;
+		h *= 31;
+	}
+	stringstream ss;
+	ss << hex << setw(16) << setfill('0') << h;
+	return ss.str();
+}
+string block_to_string(const BLOCK& b) {
+	return to_string(b.index) + "|" + to_string(b.block_id) + "|" +
+		b.previous_hash + "|" + b.additional_notes + "|" + to_string(b.timestamp.day) +
+		"/" + to_string(b.timestamp.month) + "/" + to_string(b.timestamp.year) + " " +
+		to_string(b.timestamp.hour) + ":" + to_string(b.timestamp.minute) + ":" +
+		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce);
+}
