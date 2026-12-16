@@ -67,6 +67,7 @@ struct PET {
 	unsigned long int owner_account;
 	bool flagged;
 	int activity_level;
+	string additional_notes;
 };
 struct BLOCK {
 	int block_type; //1 for account creation etc. same as main menu
@@ -249,7 +250,7 @@ int welcome() {
 	return 0;
 }
 int main_menu() {
-	cout << "Welcome to the Blockchain Simulation!" << endl;
+	cout << endl << "Welcome to the Blockchain Simulation!" << endl;
 	cout << "1. Create Account" << endl;
 	cout << "2. Login" << endl;
 	cout << "3. Make Transaction" << endl;
@@ -371,6 +372,11 @@ void add_block(int main_menu_choice) {
 		b.block_type = 1;
 
 	}
+	else if (main_menu_choice == 4) {
+		b.change_in_pets = pets[pet_count - 1];
+		b.additional_notes = pets[pet_count - 1].additional_notes;
+		b.block_type = 4;
+	}
 	b.block_id = block_count + 1;
 	b.index = block_count;
 	b.block_id = block_count + 1;
@@ -432,8 +438,7 @@ void view_blockchain() {
 			cout << "Notes:          " << blocks[i].additional_notes << endl;
 			cout << "Transactions:   " << blocks[i].transaction_count << endl;
 		}
-		else
-			if (blocks[i].block_type == 1) {
+		else if (blocks[i].block_type == 1) {
 				cout << "\n--- Block " << blocks[i].index << " ---" << endl;
 				cout << "Block ID:       " << blocks[i].block_id << endl;
 				cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
@@ -449,6 +454,21 @@ void view_blockchain() {
 					<< ", Role: " << blocks[i].change_in_accounts.role
 					<< ", Public Key: " << blocks[i].change_in_accounts.public_key
 					<< ", Private Key: " << blocks[i].change_in_accounts.private_key
+					<< endl;
+			}
+			else if (blocks[i].block_type == 4) {
+				cout << "\n--- Block " << blocks[i].index << " ---" << endl;
+				cout << "Block ID:       " << blocks[i].block_id << endl;
+				cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
+					<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
+					<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
+				cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
+				cout << "Hash:           " << blocks[i].hash << endl;
+				cout << "Notes:          " << blocks[i].additional_notes << endl;
+				cout << "Transactions:   " << blocks[i].transaction_count << endl;
+				cout << "Pet Registered: " << blocks[i].change_in_pets.name
+					<< ", Species: " << blocks[i].change_in_pets.species
+					<< ", Activity Level: " << blocks[i].change_in_pets.activity_level
 					<< endl;
 			}
 	}
@@ -521,6 +541,8 @@ void register_pet() {
 	getline(cin >> ws, p.name);
 	cout << "Species: ";
 	getline(cin >> ws, p.species);
+	cout << "Additional notes (optional): ";
+	getline(cin >> ws, p.additional_notes);
 
 	cout << "Activity level (1 low, 2 moderate, 3 high): ";
 	p.activity_level = read_int();
@@ -534,6 +556,7 @@ void register_pet() {
 
 	appendd(pets, pet_count, pet_capacity, p);
 	cout << "Pet registered with ID " << p.pet_id << endl;
+	add_block(main_menu_choice);
 }
 void view_pets() {
 	if (pet_count == 0) {
