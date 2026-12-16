@@ -18,6 +18,7 @@ int initialize_accounts();
 int read_int();
 void register_user();
 int login();
+void register_pet();
 
 int hour, minute, seconds, day, month, year;
 
@@ -89,6 +90,8 @@ vector <ACCOUNT> users;
 vector <TRANSACTION> transactions;
 vector <BLOCK> blocks;
 vector <PET> pets;
+int current_user = -1;   // -1 means nobody is logged in
+
 
 BLOCKCHAIN the_block_chain;
 
@@ -391,4 +394,34 @@ int login() {
 	}
 	cout << "Wrong account number or password." << endl;
 	return -1;
+}
+void register_pet() {
+	if (current_user == -1) {
+		cout << "Please log in first." << endl;
+		return;
+	}
+	if (users[current_user].role != "Manager") {
+		cout << "Only the shelter manager can register pets." << endl;
+		return;
+	}
+	PET p = PET();
+	p.pet_id = pets.size() + 1;
+
+	cout << "Pet name: ";
+	getline(cin >> ws, p.name);
+	cout << "Species: ";
+	getline(cin >> ws, p.species);
+
+	cout << "Activity level (1 low, 2 moderate, 3 high): ";
+	p.activity_level = read_int();
+	while (p.activity_level < 1 || p.activity_level > 3) {
+		cout << "Enter 1, 2 or 3: ";
+		p.activity_level = read_int();
+	}
+
+	p.owner_account = users[current_user].account_number; // shelter owns it
+	p.flagged = false;
+
+	pets.push_back(p);
+	cout << "Pet registered with ID " << p.pet_id << endl;
 }
