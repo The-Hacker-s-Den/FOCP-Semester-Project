@@ -15,6 +15,7 @@ int get_time();
 bool account_number_exists(unsigned long int number);
 void create_account(string name, int starting_balance);
 int initialize_accounts();
+int read_int();
 
 int hour, minute, seconds, day, month, year;
 
@@ -193,8 +194,7 @@ int main_menu() {
 	cout << "8. Exit" << endl;
 	cout << "Please select an option: ";
 	int choice;
-	cin >> choice;
-	return choice;
+	return read_int();
 }
 int initialize_blockchain() {
 
@@ -349,4 +349,13 @@ void tamper_demo() {
 	blocks[0].additional_notes = original;
 	cout << "\nChange undone: " << endl;
 	verify_chain();
+}
+int read_int() {
+	int x;
+	while (!(cin >> x)) {
+		cin.clear();
+		cin.ignore(1000, '\n');
+		cout << "Please enter a number: ";
+	}
+	return x;
 }
