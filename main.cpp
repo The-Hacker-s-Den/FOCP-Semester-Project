@@ -277,8 +277,9 @@ int initialize_blockchain() {
 	blocks[0].previous_hash = "0";
 	blocks[0].hash = paw_hash(block_to_string(blocks[0]));
 
-	cout << "Genesis Block created at: " << blocks[0].timestamp.day << "/" << blocks[0].timestamp.month << "/" << blocks[0].timestamp.year << " " << blocks[0].timestamp.hour << ":" << blocks[0].timestamp.minute << ":" << blocks[0].timestamp.seconds << endl;
-	block_count ++;
+	cout << "Genesis Block created at: " << blocks[0].timestamp.day << "/" << blocks[0].timestamp.month << "/" 
+		<< blocks[0].timestamp.year << " " << blocks[0].timestamp.hour << ":" << blocks[0].timestamp.minute << ":" 
+		<< blocks[0].timestamp.seconds << endl;
 	cout << "Genesis Block created with ID: " << blocks[0].block_id << endl;
 	cout << "Genesis Hash: " << blocks[0].hash << endl;
 
@@ -367,7 +368,10 @@ void add_block(int main_menu_choice) {
 		b.block_type = 1;
 
 	}
-
+	b.block_id = block_count + 1;
+	b.index = block_count;
+	b.block_id = block_count + 1;
+	b.previous_block_id = blocks[block_count - 1].block_id;
 
 	/*
 	BLOCK b = BLOCK();
@@ -396,7 +400,6 @@ void add_block(int main_menu_choice) {
 	the_block_chain.tail_last_block = &blocks[block_count - 1];
 	the_block_chain.block_count_chain_length = block_count;
 
-	block_count++;
 
 }
 bool verify_chain() {
