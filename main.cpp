@@ -19,6 +19,7 @@ int read_int();
 void register_user();
 int login();
 void register_pet();
+void view_pets();
 
 int hour, minute, seconds, day, month, year;
 
@@ -424,4 +425,15 @@ void register_pet() {
 
 	pets.push_back(p);
 	cout << "Pet registered with ID " << p.pet_id << endl;
+}
+void view_pets() {
+	if (pets.empty()) {
+		cout << "No pets registered yet." << endl;
+		return;
+	}
+	for (size_t i = 0; i < pets.size(); i++) {
+		cout << "ID " << pets[i].pet_id << " | " << pets[i].name << " | " << pets[i].species
+			<< " | Owner: " << pets[i].owner_account
+			<< " | " << (pets[i].flagged ? "FLAGGED" : "OK") << endl;
+	}
 }
