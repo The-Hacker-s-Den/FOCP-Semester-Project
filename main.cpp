@@ -119,15 +119,22 @@ int main() {
 		main_menu_choice = main_menu();
 		if (main_menu_choice == 1) {
 			cout << "Create Account selected." << endl;
+			register_user();
+			system("pause");
 		}
 		else if (main_menu_choice == 2) {
 			cout << "Login selected." << endl;
+			current_user = login();
+			system("pause");
 		}
 		else if (main_menu_choice == 3) {
 			cout << "Make Transaction selected." << endl;
+
 		}
 		else if (main_menu_choice == 4) {
 			cout << "Register a pet selected." << endl;
+			register_pet();
+			system("pause");
 		}
 		else if (main_menu_choice == 5) {
 			cout << "View Blockchain selected." << endl<<endl;
@@ -136,7 +143,7 @@ int main() {
 		}
 		else if (main_menu_choice == 6) {
 			cout << "View Pets selected" << endl << endl;
-
+			view_pets();
 			system("pause");
 		}
 		else if (main_menu_choice == 7) {
@@ -186,6 +193,8 @@ int welcome() {
 ------------------------------------------------------------------
 
 )";
+	if (current_user != -1) 
+		cout << "Logged in as: " << users[current_user].owner_name << endl;
 	return 0;
 }
 int main_menu() {
@@ -199,7 +208,6 @@ int main_menu() {
 	cout << "7. Tamper Demo" << endl;
 	cout << "8. Exit" << endl;
 	cout << "Please select an option: ";
-	int choice;
 	return read_int();
 }
 int initialize_blockchain() {
@@ -264,9 +272,9 @@ int initialize_accounts() {
 	users[0].role = "Manager";
 	users[1].role = "Vet";
 	users[2].role = "Officer";
-	users[0].password = "secret~+removed";
-	users[1].password = "vet123";
-	users[2].password = "secret~+removed";
+	users[0].password = paw_hash("manager123");
+	users[1].password = paw_hash("vet123");
+	users[2].password = paw_hash("officer123");
 	return 0;
 }
 string paw_hash(string data) {
@@ -377,18 +385,18 @@ void register_user() {
 
 	create_account(name, 100);          // prints the new account number
 	users.back().role = "User";
-	users.back().password = pass;
+	users.back().password = paw_hash(pass);
 	cout << "Account created. Remember your account number!" << endl;
 }
 int login() {
 	cout << "Account number: ";
-	int acc_no = read_int();
+	unsigned long int acc_no = read_int();
 	string pass;
 	cout << "Password: ";
 	cin >> pass;
 
 	for (size_t i = 0; i < users.size(); i++) {
-		if (users[i].account_number == acc_no && users[i].password == pass && !pass.empty()) {
+		if (users[i].account_number == acc_no && users[i].password == paw_hash(pass) && !pass.empty()) {
 			cout << "Welcome, " << users[i].owner_name << " (" << users[i].role << ")" << endl;
 			return i;
 		}
