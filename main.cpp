@@ -17,6 +17,7 @@ void create_account(string name, int starting_balance);
 int initialize_accounts();
 int read_int();
 void register_user();
+int login();
 
 int hour, minute, seconds, day, month, year;
 
@@ -259,6 +260,9 @@ int initialize_accounts() {
 	users[0].role = "Manager";
 	users[1].role = "Vet";
 	users[2].role = "Officer";
+	users[0].password = "secret~+removed";
+	users[1].password = "vet123";
+	users[2].password = "secret~+removed";
 	return 0;
 }
 string paw_hash(string data) {
@@ -371,4 +375,20 @@ void register_user() {
 	users.back().role = "User";
 	users.back().password = pass;
 	cout << "Account created. Remember your account number!" << endl;
+}
+int login() {
+	cout << "Account number: ";
+	int acc_no = read_int();
+	string pass;
+	cout << "Password: ";
+	cin >> pass;
+
+	for (size_t i = 0; i < users.size(); i++) {
+		if (users[i].account_number == acc_no && users[i].password == pass && !pass.empty()) {
+			cout << "Welcome, " << users[i].owner_name << " (" << users[i].role << ")" << endl;
+			return i;
+		}
+	}
+	cout << "Wrong account number or password." << endl;
+	return -1;
 }
