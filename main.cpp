@@ -16,6 +16,7 @@ bool account_number_exists(unsigned long int number);
 void create_account(string name, int starting_balance);
 int initialize_accounts();
 int read_int();
+void register_user();
 
 int hour, minute, seconds, day, month, year;
 
@@ -358,4 +359,16 @@ int read_int() {
 		cout << "Please enter a number: ";
 	}
 	return x;
+}
+void register_user() {
+	string name, pass;
+	cout << "Enter your name: ";
+	getline(cin >> ws, name);
+	cout << "Enter a password: ";
+	cin >> pass;
+
+	create_account(name, 100);          // prints the new account number
+	users.back().role = "User";
+	users.back().password = pass;
+	cout << "Account created. Remember your account number!" << endl;
 }
