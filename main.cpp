@@ -15,6 +15,8 @@ int get_time();
 bool account_number_exists(unsigned long int number);
 void create_account(string name, int starting_balance);
 int initialize_accounts();
+bool verify_chain();
+void view_blockchain();
 
 int hour, minute, seconds, day, month, year;
 
@@ -118,7 +120,9 @@ int main() {
 			cout << "Register a pet selected." << endl;
 		}
 		else if (main_menu_choice == 5) {
-			cout << "View Blockchain selected." << endl;
+			cout << "View Blockchain selected." << endl<<endl;
+			view_blockchain();
+			system("pause");
 		}
 		else if (main_menu_choice == 6) {
 			cout << "Exiting the program." << endl;
@@ -259,4 +263,33 @@ string block_to_string(const BLOCK& b) {
 		"/" + to_string(b.timestamp.month) + "/" + to_string(b.timestamp.year) + " " +
 		to_string(b.timestamp.hour) + ":" + to_string(b.timestamp.minute) + ":" +
 		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce);
+}
+bool verify_chain() {
+	for (size_t i = 0;i < blocks.size();i++) {
+		if (blocks[i].hash != paw_hash(block_to_string(blocks[i]))) {
+			cout << "Block " << i << " has been changed!" << endl<<endl;
+			return false;
+		}
+		if (i < 0 && blocks[i].previous_hash != blocks[i - 1].hash) {
+			cout << "Block " << i << " is not linked to block " << i - 1 << "!" << endl<<endl;
+			return false;
+		}
+	}
+	cout << "Blockchain is valid." << endl<<endl;
+	return true;
+}
+void view_blockchain() {
+	for (size_t i = 0;i < blocks.size();i++) {
+		cout << "\n-- Block " << blocks[i].index << " ---" << endl;
+		cout << "Block ID:       " << blocks[i].block_id << endl;
+		cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
+			<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
+			<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
+		cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
+		cout << "Hash:           " << blocks[i].hash << endl;
+		cout << "Notes:          " << blocks[i].additional_notes << endl;
+		cout << "Transactions:   " << blocks[i].transaction_count << endl;
+	}
+	cout << endl;
+	verify_chain();
 }
