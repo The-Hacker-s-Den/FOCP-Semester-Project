@@ -21,6 +21,7 @@ int login();
 void register_pet();
 void view_pets();
 
+unsigned int number_of_users = 0;
 int hour, minute, seconds, day, month, year;
 
 struct ACCOUNT {
@@ -193,8 +194,11 @@ int welcome() {
 ------------------------------------------------------------------
 
 )";
-	if (current_user != -1) 
+	if (current_user != -1) {
 		cout << "Logged in as: " << users[current_user].owner_name << endl;
+		cout << "Account Number: " << users[current_user].account_number << endl;
+		cout << "Balance: " << users[current_user].balance << " PAW Coins" << endl;
+	}
 	return 0;
 }
 int main_menu() {
@@ -259,7 +263,11 @@ void create_account(string name, int starting_balance) {
 	acc.private_key = rand() % 9000 + 1000;
 	acc.public_key = (acc.private_key * 7) % 10007;
 	users.push_back(acc);
-	cout << name << " | Account No: " << acc.account_number << " | Balance: " << acc.balance << " PAW Coins" << endl;
+	number_of_users++;
+	cout << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
+	
+
+
 }
 int initialize_accounts() {
 	cout << "\nInitializing accounts..." << endl;
