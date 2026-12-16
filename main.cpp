@@ -87,15 +87,55 @@ struct BLOCKCHAIN {
 	int current_difficulty;
 	int mining_reward;
 };
-
+/*
 vector <ACCOUNT> users;
 vector <TRANSACTION> transactions;
 vector <BLOCK> blocks;
 vector <PET> pets;
+
+
+*/
+
 int current_user = -1;   // -1 means nobody is logged in
 
 
 BLOCKCHAIN the_block_chain;
+
+ACCOUNT* users = nullptr;
+int user_count = 0;
+int user_capacity = 0;
+
+BLOCK* blocks = nullptr;
+int block_count = 0;
+int block_capacity = 0;
+
+PET* pets = nullptr;
+int pet_count = 0;
+int pet_capacity = 0;
+
+template <typename T>
+void appendd(T*& arr, int& count, int& capacity, const T& item) {
+	if (count == capacity) {
+		int new_capacity = (capacity == 0) ? 4 : capacity * 2;
+		T* bigger = new T[new_capacity]();
+
+		for (int i = 0; i < count; i++)
+			bigger[i] = arr[i];
+
+		delete[] arr;          // delete[] on nullptr is safe
+		arr = bigger;
+		capacity = new_capacity;
+	}
+	arr[count] = item;
+	count++;
+}
+
+
+
+
+
+
+
 
 string paw_hash(string data);
 string block_to_string(const BLOCK& b);
@@ -220,7 +260,7 @@ int initialize_blockchain() {
 
 	cout << "\nCreating the Genesis Block..." << endl;
 
-	blocks.push_back(BLOCK());
+	appendd(blocks, block_count, block_capacity, BLOCK());
 	blocks[0].block_id = 1;
 	blocks[0].previous_block_id = 0;
 	blocks[0].index = 0;
@@ -247,7 +287,7 @@ int initialize_blockchain() {
 	return 0;
 }
 bool account_number_exists(unsigned long int number) {
-	for (size_t i = 0; i < users.size();i++) {
+	for (size_t i = 0; i < user_count;i++) {
 		if (users[i].account_number == number)
 			return true;
 	}
@@ -262,7 +302,7 @@ void create_account(string name, int starting_balance) {
 	acc.balance = starting_balance;
 	acc.private_key = rand() % 9000 + 1000;
 	acc.public_key = (acc.private_key * 7) % 10007;
-	users.push_back(acc);
+	appendd(users, user_count, user_capacity, acc);
 	number_of_users++;
 	cout << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
 	
@@ -314,27 +354,27 @@ string block_to_string(const BLOCK& b) {
 }
 void add_block(const TRANSACTION& t) {
 	BLOCK b = BLOCK();
-	b.index = blocks.size();
-	b.block_id = blocks.size() + 1;
-	b.previous_block_id = blocks.back().block_id;
-	b.previous_hash = blocks.back().hash;
+	b.index = block_count;
+	b.block_id = block_count + 1;
+	b.previous_block_id = blocks[block_count - 1].block_id;
+	b.previous_hash = blocks[block_count - 1].hash;
 	b.transactions[0] = t;
 	b.transaction_count = 1;
 
 	get_time();
 	b.timestamp = { seconds,minute,hour,day,month,year };
 	b.hash = paw_hash(block_to_string(b));
-	blocks.push_back(b);
+	appendd(blocks, block_count, block_capacity, b);
 
-	for (size_t i = 0;i + 1 < blocks.size();i++)
+	for (size_t i = 0;i + 1 < block_count;i++)
 		blocks[i].next_block = &blocks[i + 1];
 
-	the_block_chain.head_genesis_block = &blocks.front();
-	the_block_chain.tail_last_block = &blocks.back();
-	the_block_chain.block_count_chain_length = blocks.size();
+	the_block_chain.head_genesis_block = &blocks[0];
+	the_block_chain.tail_last_block = &blocks[block_count - 1];
+	the_block_chain.block_count_chain_length = block_count;
 }
 bool verify_chain() {
-	for (size_t i = 0;i < blocks.size();i++) {
+	for (size_t i = 0;i < block_count;i++) {
 		if (blocks[i].hash != paw_hash(block_to_string(blocks[i]))) {
 			cout << "Block " << i << " has been changed!" << endl<<endl;
 			return false;
@@ -348,7 +388,7 @@ bool verify_chain() {
 	return true;
 }
 void view_blockchain() {
-	for (size_t i = 0;i < blocks.size();i++) {
+	for (size_t i = 0;i < block_count;i++) {
 		cout << "\n--- Block " << blocks[i].index << " ---" << endl;
 		cout << "Block ID:       " << blocks[i].block_id << endl;
 		cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
@@ -392,8 +432,8 @@ void register_user() {
 	cin >> pass;
 
 	create_account(name, 100);          // prints the new account number
-	users.back().role = "User";
-	users.back().password = paw_hash(pass);
+	users[user_count - 1].role = "User";
+	users[user_count - 1].password = paw_hash(pass);
 	cout << "Account created. Remember your account number!" << endl;
 }
 int login() {
@@ -403,7 +443,7 @@ int login() {
 	cout << "Password: ";
 	cin >> pass;
 
-	for (size_t i = 0; i < users.size(); i++) {
+	for (size_t i = 0; i < user_count; i++) {
 		if (users[i].account_number == acc_no && users[i].password == paw_hash(pass) && !pass.empty()) {
 			cout << "Welcome, " << users[i].owner_name << " (" << users[i].role << ")" << endl;
 			return i;
@@ -422,7 +462,7 @@ void register_pet() {
 		return;
 	}
 	PET p = PET();
-	p.pet_id = pets.size() + 1;
+	p.pet_id = pet_count + 1;
 
 	cout << "Pet name: ";
 	getline(cin >> ws, p.name);
@@ -439,15 +479,15 @@ void register_pet() {
 	p.owner_account = users[current_user].account_number; // shelter owns it
 	p.flagged = false;
 
-	pets.push_back(p);
+	appendd(pets, pet_count, pet_capacity, p);
 	cout << "Pet registered with ID " << p.pet_id << endl;
 }
 void view_pets() {
-	if (pets.empty()) {
+	if (pet_count == 0) {
 		cout << "No pets registered yet." << endl;
 		return;
 	}
-	for (size_t i = 0; i < pets.size(); i++) {
+	for (size_t i = 0; i < pet_count; i++) {
 		cout << "ID " << pets[i].pet_id << " | " << pets[i].name << " | " << pets[i].species
 			<< " | Owner: " << pets[i].owner_account
 			<< " | " << (pets[i].flagged ? "FLAGGED" : "OK") << endl;
