@@ -15,8 +15,6 @@ int get_time();
 bool account_number_exists(unsigned long int number);
 void create_account(string name, int starting_balance);
 int initialize_accounts();
-bool verify_chain();
-void view_blockchain();
 
 int hour, minute, seconds, day, month, year;
 
@@ -93,6 +91,11 @@ BLOCKCHAIN the_block_chain;
 
 string paw_hash(string data);
 string block_to_string(const BLOCK& b);
+void add_block(const TRANSACTION& t);
+bool verify_chain();
+void view_blockchain();
+void tamper_demo();
+
 
 int main() {
 	int main_menu_choice;
@@ -125,13 +128,23 @@ int main() {
 			system("pause");
 		}
 		else if (main_menu_choice == 6) {
+			cout << "View Pets selected" << endl << endl;
+
+			system("pause");
+		}
+		else if (main_menu_choice == 7) {
+			cout << "Tamper Demo selected" << endl << endl;
+			tamper_demo();
+			system("pause");
+		}
+		else if (main_menu_choice == 8) {
 			cout << "Exiting the program." << endl;
 		}
 		else {
 			cout << "Invalid choice. Please try again." << endl;
 			system("pause");
 		}
-	} while (main_menu_choice != 6);
+	} while (main_menu_choice != 8);
 }
 
 int get_time() {
@@ -175,7 +188,9 @@ int main_menu() {
 	cout << "3. Make Transaction" << endl;
 	cout << "4. Register a pet" << endl;
 	cout << "5. View Blockchain" << endl;
-	cout << "6. Exit" << endl;
+	cout << "6. View Pets" << endl;
+	cout << "7. Tamper Demo" << endl;
+	cout << "8. Exit" << endl;
 	cout << "Please select an option: ";
 	int choice;
 	cin >> choice;
@@ -192,7 +207,7 @@ int initialize_blockchain() {
 	blocks[0].previous_block_id = 0;
 	blocks[0].index = 0;
 	blocks[0].next_block = nullptr; // to be updated when new blocks are added
-	blocks[0].additional_notes = "This is the Genesis Block. This blockchain was created by Herd & Co.";
+	blocks[0].additional_notes = "Genesis Block. Herd & Co. created PawChain out of concern for animal welfare: abandonment, overcrowded shelters, irresponsible ownership and illegal animal trading. Team: Shaheer Ahmad Mirza, Hania Nauman, Rameen Arjmand.";
 
 	get_time();
 
@@ -258,11 +273,40 @@ string paw_hash(string data) {
 	return ss.str();
 }
 string block_to_string(const BLOCK& b) {
-	return to_string(b.index) + "|" + to_string(b.block_id) + "|" +
+	string s = to_string(b.index) + "|" + to_string(b.block_id) + "|" +
 		b.previous_hash + "|" + b.additional_notes + "|" + to_string(b.timestamp.day) +
 		"/" + to_string(b.timestamp.month) + "/" + to_string(b.timestamp.year) + " " +
 		to_string(b.timestamp.hour) + ":" + to_string(b.timestamp.minute) + ":" +
 		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce);
+	for (int i = 0;i < b.transaction_count;i++) {
+		const TRANSACTION& t = b.transactions[i];
+		s += "|" + to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
+			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
+			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
+			to_string(t.match_score) + "," + to_string(t.approval_count);
+	}
+	return s;
+}
+void add_block(const TRANSACTION& t) {
+	BLOCK b = BLOCK();
+	b.index = blocks.size();
+	b.block_id = blocks.size() + 1;
+	b.previous_block_id = blocks.back().block_id;
+	b.previous_hash = blocks.back().hash;
+	b.transactions[0] = t;
+	b.transaction_count = 1;
+
+	get_time();
+	b.timestamp = { seconds,minute,hour,day,month,year };
+	b.hash = paw_hash(block_to_string(b));
+	blocks.push_back(b);
+
+	for (size_t i = 0;i + 1 < blocks.size();i++)
+		blocks[i].next_block = &blocks[i + 1];
+
+	the_block_chain.head_genesis_block = &blocks.front();
+	the_block_chain.tail_last_block = &blocks.back();
+	the_block_chain.block_count_chain_length = blocks.size();
 }
 bool verify_chain() {
 	for (size_t i = 0;i < blocks.size();i++) {
@@ -270,7 +314,7 @@ bool verify_chain() {
 			cout << "Block " << i << " has been changed!" << endl<<endl;
 			return false;
 		}
-		if (i < 0 && blocks[i].previous_hash != blocks[i - 1].hash) {
+		if (i > 0 && blocks[i].previous_hash != blocks[i - 1].hash) {
 			cout << "Block " << i << " is not linked to block " << i - 1 << "!" << endl<<endl;
 			return false;
 		}
@@ -291,5 +335,18 @@ void view_blockchain() {
 		cout << "Transactions:   " << blocks[i].transaction_count << endl;
 	}
 	cout << endl;
+	verify_chain();
+}
+void tamper_demo() {
+	cout << "Before tampering: " << endl;
+	verify_chain();
+
+	string original = blocks[0].additional_notes;
+	blocks[0].additional_notes = "hacked";
+	cout << "\nAfter changing block 0: " << endl;
+	verify_chain();
+
+	blocks[0].additional_notes = original;
+	cout << "\nChange undone: " << endl;
 	verify_chain();
 }
