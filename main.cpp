@@ -4,11 +4,13 @@
 #include<chrono>
 #include<string>
 #include<cstdlib>
+#include<windows.h>
 #include<sstream>
 #include<iomanip>
 using namespace std;
 
 int main_menu();
+int fullscreen();
 int welcome();
 int initialize_blockchain();
 int get_time();
@@ -118,11 +120,11 @@ PET* pets = nullptr;
 int pet_count = 0;
 int pet_capacity = 0;
 
-template <typename T>
-void appendd(T*& arr, int& count, int& capacity, const T& item) {
+template <typename anything>
+void appendd(anything*& arr, int& count, int& capacity, const anything& item) {
 	if (count == capacity) {
 		int new_capacity = (capacity == 0) ? 4 : capacity * 2;
-		T* bigger = new T[new_capacity]();
+		anything* bigger = new anything[new_capacity]();
 
 		for (int i = 0; i < count; i++)
 			bigger[i] = arr[i];
@@ -151,6 +153,7 @@ void tamper_demo();
 
 
 int main() {
+	fullscreen();
 	system("cls");
 
 	if (first_run == true) {
@@ -542,4 +545,21 @@ void view_pets() {
 			<< " | Owner: " << pets[i].owner_account
 			<< " | " << (pets[i].flagged ? "FLAGGED" : "OK") << endl;
 	}
+}
+int fullscreen() {
+
+
+	HWND hwnd = GetConsoleWindow();// Get the handle to the console window
+
+	ShowWindow(hwnd, SW_MAXIMIZE); // Maximize the console window
+
+
+	keybd_event(VK_MENU, 0, 0, 0);        // Press Alt
+	keybd_event(VK_RETURN, 0, 0, 0);      // Press Enter
+
+	keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0); // Release Enter
+	keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);   // Release Alt
+
+	return 0;
+
 }
