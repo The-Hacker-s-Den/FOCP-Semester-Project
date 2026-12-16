@@ -21,8 +21,10 @@ int login();
 void register_pet();
 void view_pets();
 
+bool first_run = true;
 unsigned int number_of_users = 0;
 int hour, minute, seconds, day, month, year;
+int main_menu_choice;
 
 struct ACCOUNT {
 	unsigned long int account_number;
@@ -65,12 +67,15 @@ struct PET {
 	int activity_level;
 };
 struct BLOCK {
+	int block_type; //1 for account creation etc. same as main menu
 	unsigned long int index;
 	unsigned long int block_id;
 	unsigned long int previous_block_id;
 	string additional_notes;
 	int nonce;
 	int difficulty;
+	ACCOUNT change_in_accounts;
+	PET change_in_pets;
 	TRANSACTION transactions[10];
 	int transaction_count;
 	int transaction_hash[10];
@@ -139,20 +144,19 @@ void appendd(T*& arr, int& count, int& capacity, const T& item) {
 
 string paw_hash(string data);
 string block_to_string(const BLOCK& b);
-void add_block(const TRANSACTION& t);
+void add_block(int main_menu_choice);
 bool verify_chain();
 void view_blockchain();
 void tamper_demo();
 
 
 int main() {
-	int main_menu_choice;
 	system("cls");
-	bool first_run = false;
-	if (first_run == false) {
+
+	if (first_run == true) {
 		welcome();
 		initialize_blockchain();
-		first_run = true;
+		first_run = false;
 	}
 	do {
 		system("cls");
@@ -274,7 +278,7 @@ int initialize_blockchain() {
 	blocks[0].hash = paw_hash(block_to_string(blocks[0]));
 
 	cout << "Genesis Block created at: " << blocks[0].timestamp.day << "/" << blocks[0].timestamp.month << "/" << blocks[0].timestamp.year << " " << blocks[0].timestamp.hour << ":" << blocks[0].timestamp.minute << ":" << blocks[0].timestamp.seconds << endl;
-
+	block_count ++;
 	cout << "Genesis Block created with ID: " << blocks[0].block_id << endl;
 	cout << "Genesis Hash: " << blocks[0].hash << endl;
 
@@ -304,10 +308,13 @@ void create_account(string name, int starting_balance) {
 	acc.public_key = (acc.private_key * 7) % 10007;
 	appendd(users, user_count, user_capacity, acc);
 	number_of_users++;
-	cout << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
+	cout << endl << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
 	
+	if (first_run == false) {
 
+		add_block(main_menu_choice);
 
+	}
 }
 int initialize_accounts() {
 	cout << "\nInitializing accounts..." << endl;
@@ -328,7 +335,7 @@ int initialize_accounts() {
 string paw_hash(string data) {
 	const unsigned long long seed = 378944654;
 	unsigned long long h = 0;
-	for (size_t i = 0 ; i<data.size();i++) {
+	for (int i = 0 ; i<data.size();i++) {
 		h += static_cast<unsigned char>(data[i]) * (i + 1);
 		h ^= seed;
 		h *= 31;
@@ -352,26 +359,45 @@ string block_to_string(const BLOCK& b) {
 	}
 	return s;
 }
-void add_block(const TRANSACTION& t) {
+void add_block(int main_menu_choice) {
+	BLOCK b = BLOCK();
+	if (main_menu_choice == 1) {
+
+		b.change_in_accounts = users[user_count - 1];
+		b.block_type = 1;
+
+	}
+
+
+	/*
 	BLOCK b = BLOCK();
 	b.index = block_count;
 	b.block_id = block_count + 1;
 	b.previous_block_id = blocks[block_count - 1].block_id;
 	b.previous_hash = blocks[block_count - 1].hash;
-	b.transactions[0] = t;
+	b.transactions[0] = trans;
 	b.transaction_count = 1;
-
+	*/
 	get_time();
 	b.timestamp = { seconds,minute,hour,day,month,year };
+
+
+	b.previous_hash = blocks[block_count - 1].hash;
+	
 	b.hash = paw_hash(block_to_string(b));
+
 	appendd(blocks, block_count, block_capacity, b);
 
 	for (size_t i = 0;i + 1 < block_count;i++)
 		blocks[i].next_block = &blocks[i + 1];
 
+
 	the_block_chain.head_genesis_block = &blocks[0];
 	the_block_chain.tail_last_block = &blocks[block_count - 1];
 	the_block_chain.block_count_chain_length = block_count;
+
+	block_count++;
+
 }
 bool verify_chain() {
 	for (size_t i = 0;i < block_count;i++) {
@@ -388,16 +414,37 @@ bool verify_chain() {
 	return true;
 }
 void view_blockchain() {
-	for (size_t i = 0;i < block_count;i++) {
-		cout << "\n--- Block " << blocks[i].index << " ---" << endl;
-		cout << "Block ID:       " << blocks[i].block_id << endl;
-		cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
-			<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
-			<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
-		cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
-		cout << "Hash:           " << blocks[i].hash << endl;
-		cout << "Notes:          " << blocks[i].additional_notes << endl;
-		cout << "Transactions:   " << blocks[i].transaction_count << endl;
+	for (int i = 0;i < block_count;i++) {
+		if (i == 0) {
+			cout << "\n--- Block " << blocks[i].index << " ---" << endl;
+			cout << "Block ID:       " << blocks[i].block_id << endl;
+			cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
+				<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
+				<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
+			cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
+			cout << "Hash:           " << blocks[i].hash << endl;
+			cout << "Notes:          " << blocks[i].additional_notes << endl;
+			cout << "Transactions:   " << blocks[i].transaction_count << endl;
+		}
+		else
+			if (blocks[i].block_type == 1) {
+				cout << "\n--- Block " << blocks[i].index << " ---" << endl;
+				cout << "Block ID:       " << blocks[i].block_id << endl;
+				cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
+					<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
+					<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
+				cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
+				cout << "Hash:           " << blocks[i].hash << endl;
+				cout << "Notes:          " << blocks[i].additional_notes << endl;
+				cout << "Transactions:   " << blocks[i].transaction_count << endl;
+				cout << "Account Created: " << blocks[i].change_in_accounts.owner_name
+					<< ", Account Number: " << blocks[i].change_in_accounts.account_number
+					<< ", Balance: " << blocks[i].change_in_accounts.balance
+					<< ", Role: " << blocks[i].change_in_accounts.role
+					<< ", Public Key: " << blocks[i].change_in_accounts.public_key
+					<< ", Private Key: " << blocks[i].change_in_accounts.private_key
+					<< endl;
+			}
 	}
 	cout << endl;
 	verify_chain();
