@@ -324,7 +324,7 @@ bool verify_chain() {
 }
 void view_blockchain() {
 	for (size_t i = 0;i < blocks.size();i++) {
-		cout << "\n-- Block " << blocks[i].index << " ---" << endl;
+		cout << "\n--- Block " << blocks[i].index << " ---" << endl;
 		cout << "Block ID:       " << blocks[i].block_id << endl;
 		cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
 			<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
