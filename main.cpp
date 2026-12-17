@@ -236,6 +236,7 @@ int get_time() {
 }
 
 int welcome() {
+	initialize_welcome_image();
 	display_welcome_image();
 	cout << R"(
 
@@ -603,7 +604,116 @@ int fullscreen() {
 
 }
 int initialize_welcome_image() {
+	// Each character is one colored pixel, rendered as a pair of terminal cells.
+	// Build the picture as small ASCII pixel art, then translate each symbol to RGB.
+	string art[welcome_image_height];
+	for (int y = 0; y < welcome_image_height; y++) {
+		art[y] = string(welcome_image_width, '.');
+	}
+	auto paint = [&](int x, int y, char pixel) {
+		if (x >= 0 && x < welcome_image_width && y >= 0 && y < welcome_image_height)
+			art[y][x] = pixel;
+	};
+	auto box = [&](int x, int y, int width, int height, char pixel) {
+		for (int row = y; row < y + height; row++)
+			for (int col = x; col < x + width; col++)
+				paint(col, row, pixel);
+	};
 
+	// Clouds and a grassy ground frame the little shop.
+	box(7, 4, 8, 2, 'c'); box(10, 3, 5, 1, 'c');
+	box(49, 5, 9, 2, 'c'); box(52, 4, 5, 1, 'c');
+	box(0, 29, welcome_image_width, 6, 'g');
+	box(0, 29, welcome_image_width, 1, 'G');
+
+	// Shop roof and warm wooden storefront.
+	for (int y = 8; y < 15; y++) {
+		int half_width = 2 + (y - 8) * 3;
+		for (int x = 35 - half_width; x <= 35 + half_width; x++) paint(x, y, 'r');
+	}
+	box(16, 14, 38, 15, 'w');
+	box(15, 14, 40, 1, 'R');
+	box(18, 9, 34, 5, 's');
+	const string sign[5] = {
+		"###.##..###.###.###.###.###.###",
+		"#...#.#..#..#...#...#.#.#...#.#.#",
+		"###.##...#..##..###.#.#.#...###.##",
+		"..#.#.#..#..#.....#.#.#.#...#.#..#",
+		"###.##..###.###.###.#.#.###.#.#.###"
+	};
+	for (int row = 0; row < 5; row++)
+		for (int col = 0; col < static_cast<int>(sign[row].size()); col++)
+			if (sign[row][col] == '#') paint(19 + col, 9 + row, 't');
+	// Striped awning.
+	for (int x = 16; x < 54; x++) {
+		char stripe = ((x - 16) / 4) % 2 == 0 ? 'p' : 'y';
+		for (int y = 15; y < 18; y++) paint(x, y, stripe);
+		paint(x, 18, stripe);
+	}
+	for (int x = 16; x < 54; x += 4) paint(x, 18, 'W');
+
+	// Display windows, door, and a few potted plants.
+	box(19, 20, 11, 7, 'f'); box(20, 21, 9, 5, 'b');
+	box(40, 20, 10, 7, 'f'); box(41, 21, 8, 5, 'b');
+	box(33, 21, 5, 10, 'd'); box(34, 22, 3, 8, 'D');
+	paint(36, 26, 'y');
+	box(16, 27, 3, 2, 'o'); box(15, 26, 5, 1, 'g');
+	box(51, 27, 3, 2, 'o'); box(50, 26, 5, 1, 'g');
+
+	// A puppy and kitten, drawn large enough to read clearly in the windows.
+	box(22, 23, 5, 2, 'h');
+	paint(22, 22, 'h'); paint(23, 21, 'h'); paint(24, 21, 'h'); paint(25, 22, 'h'); paint(26, 22, 'h');
+	paint(23, 23, 'n'); paint(25, 23, 'n'); paint(24, 24, 'e');
+	box(21, 25, 7, 1, 'h'); paint(20, 25, 'h'); paint(28, 25, 'h');
+	// Collar and a little food bowl in the puppy's window.
+	box(23, 26, 3, 1, 'p'); box(25, 26, 4, 1, 'y');
+
+	// Pointed ears, bright eyes, and whiskers make the second pet a kitten.
+	paint(42, 22, 'k'); paint(43, 21, 'k'); paint(44, 22, 'k');
+	paint(46, 22, 'k'); paint(47, 21, 'k'); paint(48, 22, 'k');
+	box(43, 22, 5, 3, 'k');
+	paint(44, 23, 'n'); paint(47, 23, 'n'); paint(45, 24, 'e'); paint(46, 24, 'e');
+	paint(42, 24, 'm'); paint(41, 23, 'm'); paint(49, 23, 'm'); paint(50, 24, 'm');
+	box(43, 25, 5, 1, 'k');
+
+	// Little paw prints on the path.
+	for (int x = 25; x <= 43; x += 6) {
+		paint(x, 32, 'o'); paint(x - 1, 31, 'o'); paint(x + 1, 31, 'o');
+	}
+
+	auto color = [](char pixel, int& r, int& g, int& b) {
+		switch (pixel) {
+		case 'c': r = 245; g = 252; b = 255; break; // clouds
+		case 'g': r = 105; g = 185; b = 105; break; // grass
+		case 'G': r = 74; g = 155; b = 82; break;
+		case 'r': r = 177; g = 75; b = 67; break; // roof
+		case 'R': r = 132; g = 54; b = 54; break;
+		case 'w': r = 255; g = 222; b = 164; break; // walls
+		case 's': r = 139; g = 82; b = 49; break; // sign
+		case 't': r = 255; g = 239; b = 190; break;
+		case 'p': r = 244; g = 126; b = 153; break; // awning
+		case 'y': r = 255; g = 204; b = 91; break;
+		case 'W': r = 255; g = 235; b = 192; break;
+		case 'f': r = 119; g = 76; b = 50; break; // window frames
+		case 'b': r = 135; g = 211; b = 231; break;
+		case 'd': r = 145; g = 91; b = 57; break; // door
+		case 'D': r = 177; g = 119; b = 73; break;
+		case 'o': r = 183; g = 116; b = 72; break; // pots and paw prints
+		case 'h': r = 214; g = 151; b = 88; break; // puppy
+		case 'n': r = 75; g = 52; b = 48; break;
+		case 'e': r = 255; g = 232; b = 135; break;
+		case 'k': r = 238; g = 177; b = 110; break; // kitten
+		case 'a': r = 245; g = 245; b = 238; break; // cream pets
+		case 'm': r = 124; g = 102; b = 91; break;
+		default: r = 165; g = 220; b = 238; break; // clear sky
+		}
+	};
+	for (int y = 0; y < welcome_image_height; y++) {
+		for (int x = 0; x < welcome_image_width; x++) {
+			color(art[y][x], welcome_image[y][x][0], welcome_image[y][x][1], welcome_image[y][x][2]);
+		}
+	}
+	return 0;
 }
 int display_welcome_image() {
 	for (int i = 0; i < welcome_image_height; i++) {
@@ -615,5 +725,5 @@ int display_welcome_image() {
 		}
 		cout << endl;
 	}
-
+	return 0;
 }
