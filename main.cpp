@@ -447,6 +447,13 @@ void add_block(int menu_choice) {
 				" from account " + to_string(last_transactions->sender_address) + " to account " +
 				to_string(last_transactions->receiver_address) + ". Fee: " + to_string(last_transactions->fee) + " PAW Coins.";
 		}
+		if (transaction_type == 3) {
+			b->block_type += 3;
+			b->transactions[0] = *last_transactions; // Store the last transaction in the block
+			b->transaction_count = 1;
+			b->additional_notes = "Pet details changed for pet ID " + to_string(last_transactions->pet_id) +
+				" by account " + to_string(last_transactions->sender_address) + ".";
+		}
 	}
 
 	b->index = last->index + 1;
@@ -535,6 +542,23 @@ void view_blockchain() {
 			cout << "Pet Registered: " << cur->change_in_pets.name
 				<< ", Species: " << cur->change_in_pets.species
 				<< ", Activity Level: " << cur->change_in_pets.activity_level << endl;
+		}
+		else if (cur->block_type == 3 * 10 + 1) {
+			cout << "Transaction: " << cur->transactions[0].amount << " PAW Coins sent from account "
+				<< cur->transactions[0].sender_address << " to account "
+				<< cur->transactions[0].receiver_address << ". Fee: "
+				<< cur->transactions[0].fee << " PAW Coins." << endl;
+		}
+		else if (cur->block_type == 3 * 10 + 2) {
+			cout << "Pet ownership transferred for pet ID " << cur->transactions[0].pet_id
+				<< " from account " << cur->transactions[0].sender_address
+				<< " to account " << cur->transactions[0].receiver_address
+				<< ". Fee: " << cur->transactions[0].fee << " PAW Coins." << endl;
+		}
+		else if (cur->block_type == 3 * 10 + 4) {
+			cout << "Password changed for account number "
+				<< cur->change_in_accounts.account_number
+				<< ". New Password Hash: " << cur->change_in_accounts.password << endl;
 		}
 		cur = cur->next_block;
 	}
@@ -710,10 +734,6 @@ int make_transaction() {
 		cout << "Invalid choice. Transaction cancelled." << endl;
 		return 1;
 	}
-	if (transaction_type == 3 && ((users[current_user].role != "Officer") || (users[current_user].role != "Manager") || (users[current_user].role != "Vet"))) {
-		cout << "Only admin can change pet details." << endl;
-		return 1;
-	}
 	if (transaction_type == 4) {
 		string new_password;
 		cout << "Enter your new password: ";
@@ -844,6 +864,95 @@ int make_transaction() {
 			return 1;
 		}
 		return 0;
+	}
+
+	if (transaction_type == 3) {
+		if ((users[current_user].role != "Officer") && (users[current_user].role != "Manager") && (users[current_user].role != "Vet")) {
+			cout << "Only admin can change pet details." << endl;
+			return 1;
+		}
+
+
+		cout << "Enter the pet ID to change details: ";
+		int pet_id, pet_index;
+		cin >> pet_id;
+
+
+		bool pet_found = false;
+		for (int i = 0; i < pet_count; i++) {
+			if (pets[i].pet_id == pet_id) {
+				pet_found = true;
+				pet_index = i;
+			}
+		}
+		if (!pet_found) {
+			cout << "Pet ID not found." << endl;
+			return 1;
+		}
+		else if (pet_found) {
+			cout << "Current details of pet ID " << pets[pet_index].pet_id << ":" << endl;
+			cout << "Name: " << pets[pet_index].name << endl;
+			cout << "Species: " << pets[pet_index].species << endl;
+			cout << "Activity Level: " << pets[pet_index].activity_level << endl;
+			cout << "Additional Notes: " << pets[pet_index].additional_notes << endl;
+			cout << "Flagged: " << (pets[pet_index].flagged ? "Yes" : "No") << endl << endl;
+			int pet_details_to_change;
+			do {
+				cout << "Which detail would you like to change?" << endl;
+				cout << "1. Name" << endl;
+				cout << "2. Species" << endl;
+				cout << "3. Activity Level" << endl;
+				cout << "4. Additional Notes" << endl;
+				cout << "5. Flagged Status" << endl;
+				cout << "0. Exit" << endl;
+				cin >> pet_details_to_change;
+				if (pet_details_to_change == 1) {
+					cout << "Enter new name: ";
+					getline(cin >> ws, pets[pet_index].name);
+				}
+				else if (pet_details_to_change == 2) {
+					cout << "Enter new species: ";
+					getline(cin >> ws, pets[pet_index].species);
+				}
+				else if (pet_details_to_change == 3) {
+					cout << "Enter new activity level (1 low, 2 moderate, 3 high): ";
+					pets[pet_index].activity_level = read_int();
+					while (pets[pet_index].activity_level < 1 || pets[pet_index].activity_level > 3) {
+						cout << "Enter 1, 2 or 3: ";
+						pets[pet_index].activity_level = read_int();
+					}
+				}
+				else if (pet_details_to_change == 4) {
+					cout << "Enter new additional notes: ";
+					getline(cin >> ws, pets[pet_index].additional_notes);
+				}
+				else if (pet_details_to_change == 5) {
+					cout << "Enter flagged status (0 for No, 1 for Yes): ";
+					int flagged_input = read_int();
+					while (flagged_input != 0 && flagged_input != 1) {
+						cout << "Enter 0 or 1: ";
+						flagged_input = read_int();
+					}
+					pets[pet_index].flagged = (flagged_input == 1);
+				}
+				else if (pet_details_to_change != 0) {
+					cout << "Invalid choice. Please try again." << endl;
+				}
+			}while(pet_details_to_change != 0);
+			last_pet_info_change->pet_id = pets[pet_index].pet_id;
+			last_pet_info_change->name = pets[pet_index].name;
+			last_pet_info_change->species = pets[pet_index].species;
+			last_pet_info_change->activity_level = pets[pet_index].activity_level;
+			last_pet_info_change->additional_notes = pets[pet_index].additional_notes;
+			last_pet_info_change->owner_account = pets[pet_index].owner_account;
+			last_pet_info_change->flagged = pets[pet_index].flagged;
+
+			add_block(main_menu_choice); // Add the pet info change to the blockchain
+
+		}
+		return 0;
+
+
 	}
 }
 
