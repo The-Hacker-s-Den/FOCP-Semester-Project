@@ -110,6 +110,9 @@ vector <PET> pets;
 */
 
 int current_user = -1;   // -1 means nobody is logged in
+unsigned long long total_attempts = 0;
+int blocks_mined = 0;
+double total_mining_ms = 0;
 
 
 BLOCKCHAIN the_block_chain;
@@ -154,6 +157,8 @@ void view_blockchain();
 void tamper_demo();
 void free_all_memory();
 void avalanche_demo();
+bool meets_difficulty(const string& h, int difficulty);
+void mine_block(BLOCK* b);
 
 
 int main() {
@@ -273,7 +278,9 @@ int initialize_blockchain() {
 	cout << "Initializing the blockchain..." << endl;
 
 	cout << "\nCreating the Genesis Block..." << endl;
-
+	
+	the_block_chain.current_difficulty = 3; //hash must start with 3 zeros
+	the_block_chain.mining_reward = 50;
 	BLOCK* g = new BLOCK();
 	g->block_type = 0;
 	g->block_id = 1;
@@ -371,7 +378,7 @@ string block_to_string(const BLOCK& b) {
 		b.previous_hash + "|" + b.additional_notes + "|" + to_string(b.timestamp.day) +
 		"/" + to_string(b.timestamp.month) + "/" + to_string(b.timestamp.year) + " " +
 		to_string(b.timestamp.hour) + ":" + to_string(b.timestamp.minute) + ":" +
-		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce);
+		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce)+"|D"+to_string(b.difficulty);
 
 	if (b.block_type == 1) {
 		const ACCOUNT& a = b.change_in_accounts;
@@ -420,13 +427,12 @@ void add_block(int menu_choice) {
 	get_time();
 	b->timestamp = { seconds, minute, hour, day, month, year };
 	b->merkle_root = compute_merkle_root(*b);   // must be set before hashing
-	b->hash = paw_hash(block_to_string(*b));
+	mine_block(b);
 
 	last->next_block = b;
 	the_block_chain.tail_last_block = b;
 	the_block_chain.block_count_chain_length++;
 }
-
 bool verify_chain() {
 	bool valid = true;
 	BLOCK* cur = the_block_chain.head_genesis_block;
@@ -445,6 +451,10 @@ bool verify_chain() {
 			cout << "Block " << cur->index << ": Merkle root does not match its transactions!" << endl << endl;
 			valid = false;
 		}
+		if (!meets_difficulty(cur->hash, cur->difficulty)) {
+			cout << "Block " << cur->index << ": proof-of-work condition not met!" << endl;
+			valid = false;
+		}
 		if (prev != nullptr && cur->previous_hash != prev->hash) {
 			cout << "Block " << cur->index << " is not linked to block " << prev->index << "!" << endl << endl;
 			valid = false;
@@ -460,7 +470,6 @@ bool verify_chain() {
 	cout << "Blockchain is valid." << endl << endl;
 	return true;
 }
-
 // walks the list to the block at this position (0 = genesis)
 BLOCK* get_block(int index) {
 	BLOCK* cur = the_block_chain.head_genesis_block;
@@ -479,6 +488,7 @@ void view_blockchain() {
 			<< cur->timestamp.minute << ":" << cur->timestamp.seconds << endl;
 		cout << "Previous Hash:  " << cur->previous_hash << endl;
 		cout << "Merkle Root:    " << cur->merkle_root << endl;
+		cout << "Nonce / Diff: " << cur->nonce << " / " << cur->difficulty << endl;
 		cout << "Hash:           " << cur->hash << endl;
 		cout << "Notes:          " << cur->additional_notes << endl;
 		cout << "Transactions:   " << cur->transaction_count << endl;
@@ -500,7 +510,6 @@ void view_blockchain() {
 	cout << endl;
 	verify_chain();
 }
-
 void tamper_demo() {
 	cout << "Before tampering: " << endl;
 	verify_chain();
@@ -875,4 +884,27 @@ void avalanche_demo() {
 	cout << b << " -> " << hb << endl;
 	cout << diff << " of 64 bits differ (" << diff * 100 / 64 << "%)" << endl;
 }
+bool meets_difficulty(const string& h, int difficulty) {
+	for (int i = 0;i < difficulty;i++)
+		if (h[i] != '0') return false;
+	return true;
+}
+void mine_block(BLOCK* b) {
+	b->difficulty = the_block_chain.current_difficulty;
+	b->nonce = 0;
+	unsigned long long attempts = 0;
+	auto start = chrono::steady_clock::now();
+	while (true) {
+		b->hash = paw_hash(block_to_string(*b));
+		attempts++;
+		if(meets_difficulty(b->hash,b->difficulty)) break;
+		b->nonce++;
+	}
+	auto end = chrono::steady_clock::now();
+	double ms = chrono::duration<double, milli>(end - start).count();
 
+	total_attempts += attempts;
+	blocks_mined++;
+	total_mining_ms += ms;
+	cout << "Block mined! Nonce: " << b->nonce << " | Attempts: " << attempts << " | Time: " << ms << " ms" << endl;
+}
