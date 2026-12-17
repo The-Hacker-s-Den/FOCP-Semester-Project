@@ -247,13 +247,6 @@ bool verify_ledger() {
 	return ok;
 }
 
-// ============================================================================
-// TAMPER A TRANSACTION (menu option 18)
-// Attack 1: change an amount, nothing else        -> hash + Merkle + ledger catch it
-// Attack 2: change an amount, then recompute the Merkle root and RE-MINE the block (smart attacker)
-//           -> hashes of this block look fine, but the NEXT block no longer links, and the
-//              sender's signature no longer matches. This is why we have signatures.
-// ============================================================================
 void tamper_transaction_demo() {
 	cout << "Blocks that contain transactions:" << endl;
 	bool any = false;
