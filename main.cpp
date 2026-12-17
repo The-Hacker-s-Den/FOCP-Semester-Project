@@ -23,7 +23,6 @@ void register_pet();
 void view_pets();
 const int welcome_image_height = 35, welcome_image_width = 70;
 int welcome_image[welcome_image_height][welcome_image_width][3];
-int number_of_blocks = 0;
 int initialize_welcome_image();
 int display_welcome_image();
 
@@ -289,16 +288,9 @@ int initialize_blockchain() {
 	g->merkle_root = compute_merkle_root(*g);
 	g->hash = paw_hash(block_to_string(*g));
 
-<<<<<<< HEAD
 	the_block_chain.head_genesis_block = g;
 	the_block_chain.tail_last_block = g;
 	the_block_chain.block_count_chain_length = 1;
-=======
-	blocks[0].timestamp = { seconds, minute, hour, day, month, year }; // Initialize with a default timestamp
-	blocks[0].previous_hash = "0";
-	blocks[0].hash = paw_hash(block_to_string(blocks[0]));
-	number_of_blocks ++;
->>>>>>> cfb37cb04b2d11254df1b0ae22c02df63dd3c2e6
 
 	cout << "Genesis Block created at: " << g->timestamp.day << "/" << g->timestamp.month << "/"
 		<< g->timestamp.year << " " << g->timestamp.hour << ":" << g->timestamp.minute << ":"
@@ -426,7 +418,6 @@ void add_block(int menu_choice) {
 	b->next_block = nullptr;
 
 	get_time();
-<<<<<<< HEAD
 	b->timestamp = { seconds, minute, hour, day, month, year };
 	b->merkle_root = compute_merkle_root(*b);   // must be set before hashing
 	b->hash = paw_hash(block_to_string(*b));
@@ -435,82 +426,47 @@ void add_block(int menu_choice) {
 	the_block_chain.tail_last_block = b;
 	the_block_chain.block_count_chain_length++;
 }
+
 bool verify_chain() {
+	bool valid = true;
 	BLOCK* cur = the_block_chain.head_genesis_block;
 	BLOCK* prev = nullptr;
 
 	while (cur != nullptr) {
-		if (cur->hash != paw_hash(block_to_string(*cur))) {
-			cout << "Block " << cur->index << " has been changed (hash mismatch)!" << endl << endl;
-			return false;
+		string recomputed = paw_hash(block_to_string(*cur));
+		if (cur->hash != recomputed) {
+			cout << "Block " << cur->index << " has been changed!" << endl << endl;
+			cout << "CONTENTS CHANGED" << endl;
+			cout << "Stored Hash:     " << cur->hash << endl;
+			cout << "Recomputed Hash: " << recomputed << endl << endl;
+			valid = false;
 		}
 		if (cur->merkle_root != compute_merkle_root(*cur)) {
 			cout << "Block " << cur->index << ": Merkle root does not match its transactions!" << endl << endl;
-			return false;
-=======
-	b.timestamp = { seconds,minute,hour,day,month,year };
-
-
-	b.previous_hash = blocks[block_count - 1].hash;
-	
-	b.hash = paw_hash(block_to_string(b));
-
-	appendd(blocks, block_count, block_capacity, b);
-
-	for (size_t i = 0;i + 1 < block_count;i++)
-		blocks[i].next_block = &blocks[i + 1];
-
-
-	the_block_chain.head_genesis_block = &blocks[0];
-	the_block_chain.tail_last_block = &blocks[block_count - 1];
-	the_block_chain.block_count_chain_length = block_count;
-
-	number_of_blocks++;
-}
-bool verify_chain() {
-	bool blockchain_valid = true, changed = false;
-	for (int i = 0;i < number_of_blocks;i++) {
-		if (blocks[i].hash != paw_hash(block_to_string(blocks[i]))) {
-			cout << "Block " << i << " has been changed!" << endl<<endl;
-			changed = true;
-
-			if (changed) {
-				cout << "CONTENTS CHANGED" << endl << endl;
-				cout << "Stored Hash: " << blocks[i].hash << endl;
-				cout << "Recomputed Hash: " << paw_hash(block_to_string(blocks[i])) << endl << endl;
-				changed = false;
-			}
-
-
-			blockchain_valid = false;
-		}
-		if (i > 0){
-			if (blocks[i].previous_hash != paw_hash(block_to_string(blocks[i - 1]))) {
-				cout << "Block " << i << " is not linked to block " << i - 1 << "!" << endl << endl;
-				blockchain_valid = false;
-			}
->>>>>>> cfb37cb04b2d11254df1b0ae22c02df63dd3c2e6
+			valid = false;
 		}
 		if (prev != nullptr && cur->previous_hash != prev->hash) {
 			cout << "Block " << cur->index << " is not linked to block " << prev->index << "!" << endl << endl;
-			return false;
+			valid = false;
 		}
 		prev = cur;
 		cur = cur->next_block;
 	}
-<<<<<<< HEAD
-	cout << "Blockchain is valid." << endl << endl;
-	return true;
-=======
-	if (!blockchain_valid) {
+
+	if (!valid) {
 		cout << "Blockchain is invalid!" << endl << endl;
 		return false;
 	}
-	else if (blockchain_valid) {
-		cout << "Blockchain is valid." << endl << endl;
-	}
-	return blockchain_valid;
->>>>>>> cfb37cb04b2d11254df1b0ae22c02df63dd3c2e6
+	cout << "Blockchain is valid." << endl << endl;
+	return true;
+}
+
+// walks the list to the block at this position (0 = genesis)
+BLOCK* get_block(int index) {
+	BLOCK* cur = the_block_chain.head_genesis_block;
+	for (int i = 0; i < index && cur != nullptr; i++)
+		cur = cur->next_block;
+	return cur;
 }
 void view_blockchain() {
 	BLOCK* cur = the_block_chain.head_genesis_block;
@@ -546,90 +502,63 @@ void view_blockchain() {
 }
 
 void tamper_demo() {
-<<<<<<< HEAD
-	BLOCK* first = the_block_chain.head_genesis_block;
-
 	cout << "Before tampering: " << endl;
 	verify_chain();
 
-	string original = first->additional_notes;
-	first->additional_notes = "hacked";
-	cout << "\nAfter changing block 0: " << endl;
-	verify_chain();
-
-	first->additional_notes = original;
-	cout << "\nChange undone: " << endl;
-=======
-
-	int block_to_tamper, to_change;
-	string original_notes;
-	TIMEE original_timestamp;
-	cout << "Before tampering: " << endl;
-	verify_chain();
-
-
+	int count = the_block_chain.block_count_chain_length;
+	int n;
 	do {
-		cout << "Select the block you want to tamper with (0 to " << block_count - 1 << "): ";
-		cin >> block_to_tamper;
-		if (block_to_tamper < 0 || block_to_tamper >= block_count) {
+		cout << "Select the block you want to tamper with (0 to " << count - 1 << "): ";
+		n = read_int();
+		if (n < 0 || n >= count)
 			cout << "Invalid block number. Please try again." << endl;
-		}
-	} while (block_to_tamper < 0 || block_to_tamper >= block_count);
+	} while (n < 0 || n >= count);
 
-	cout << "Tampering with block " << block_to_tamper << "..." << endl;
+	BLOCK* target = get_block(n);
+	string original_notes = target->additional_notes;
+	TIMEE original_timestamp = target->timestamp;
+
+	cout << "Tampering with block " << n << "..." << endl;
 	cout << "What would you like to change in this block?" << endl;
-
 	cout << "1. Additional Notes" << endl;
 	cout << "2. Timestamp" << endl;
-
-	cin >> to_change;
+	int to_change = read_int();
 	while (to_change < 1 || to_change > 2) {
-		cout << "Invalid choice. Please select 1 or 2." << endl;
-		cout << "Enter 1 or 2: ";
-		cin >> to_change;
+		cout << "Invalid choice. Enter 1 or 2: ";
+		to_change = read_int();
 	}
-	if (to_change == 1) {
-		original_notes = blocks[block_to_tamper].additional_notes;
-		cout << "ORIGINAL Additional Notes: " << blocks[block_to_tamper].additional_notes << endl<<endl;
-		cout << "Enter new Additional Notes: ";
-		cin.ignore(); // Clear the newline character from the input buffer
-		getline(cin, blocks[block_to_tamper].additional_notes);
-	}
-	else if (to_change == 2) {
-		original_timestamp = blocks[block_to_tamper].timestamp;
-		cout << "ORIGINAL Timestamp: " << blocks[block_to_tamper].timestamp.day << "/" << blocks[block_to_tamper].timestamp.month << "/"
-			<< blocks[block_to_tamper].timestamp.year << " " << blocks[block_to_tamper].timestamp.hour << ":"
-			<< blocks[block_to_tamper].timestamp.minute << ":" << blocks[block_to_tamper].timestamp.seconds << endl<<endl;
-		cout << "Enter new Timestamp : ";
-		cout << "Day: ";		cin >> blocks[block_to_tamper].timestamp.day;
-		cout << "Month: ";		cin >> blocks[block_to_tamper].timestamp.month;
-		cout << "Year: ";		cin >> blocks[block_to_tamper].timestamp.year;
-		cout << "Hour: ";		cin >> blocks[block_to_tamper].timestamp.hour;
-		cout << "Minute: ";		cin >> blocks[block_to_tamper].timestamp.minute;
-		cout << "Seconds: ";	cin >> blocks[block_to_tamper].timestamp.seconds;
-		// Parse the new timestamp and update the block
-	}
-	
 
-	cout << "\nAfter changing block 0: " << endl;
+	if (to_change == 1) {
+		cout << "ORIGINAL Additional Notes: " << target->additional_notes << endl << endl;
+		cout << "Enter new Additional Notes: ";
+		getline(cin >> ws, target->additional_notes);
+	}
+	else {
+		cout << "ORIGINAL Timestamp: " << target->timestamp.day << "/" << target->timestamp.month << "/"
+			<< target->timestamp.year << " " << target->timestamp.hour << ":"
+			<< target->timestamp.minute << ":" << target->timestamp.seconds << endl << endl;
+		cout << "Enter new Timestamp" << endl;
+		cout << "Day: ";     target->timestamp.day = read_int();
+		cout << "Month: ";   target->timestamp.month = read_int();
+		cout << "Year: ";    target->timestamp.year = read_int();
+		cout << "Hour: ";    target->timestamp.hour = read_int();
+		cout << "Minute: ";  target->timestamp.minute = read_int();
+		cout << "Seconds: "; target->timestamp.seconds = read_int();
+	}
+
+	cout << "\nAfter changing block " << n << ": " << endl;
 	verify_chain();
 
 	cout << "Would you like to undo the tampering and restore the original block? (y/n): ";
 	char choice;
 	cin >> choice;
 	if (choice == 'y' || choice == 'Y') {
-		if (to_change == 1) {
-			blocks[block_to_tamper].additional_notes = original_notes;
-		}
-		else if (to_change == 2) {
-			blocks[block_to_tamper].timestamp = original_timestamp;
-		}
-		blocks[block_to_tamper].additional_notes = original_notes;
+		target->additional_notes = original_notes;
+		target->timestamp = original_timestamp;
+		cout << "\nChange undone:" << endl;
+		verify_chain();
 	}
->>>>>>> cfb37cb04b2d11254df1b0ae22c02df63dd3c2e6
-	verify_chain();
 }
-
 int read_int() {
 	int x;
 	while (!(cin >> x)) {
