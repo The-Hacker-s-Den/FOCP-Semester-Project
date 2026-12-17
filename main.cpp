@@ -90,6 +90,7 @@ struct BLOCK {
 	TIMEE timestamp;
 	string previous_hash;
 	string hash;
+	string merkle_root;
 	BLOCK* next_block;
 };
 
@@ -118,10 +119,6 @@ ACCOUNT* users = nullptr;
 int user_count = 0;
 int user_capacity = 0;
 
-BLOCK* blocks = nullptr;
-int block_count = 0;
-int block_capacity = 0;
-
 PET* pets = nullptr;
 int pet_count = 0;
 int pet_capacity = 0;
@@ -149,13 +146,15 @@ void appendd(anything*& arr, int& count, int& capacity, const anything& item) {
 
 
 
-
+string compute_merkle_root(const BLOCK& b);
 string paw_hash(string data);
 string block_to_string(const BLOCK& b);
 void add_block(int main_menu_choice);
 bool verify_chain();
 void view_blockchain();
 void tamper_demo();
+void free_all_memory();
+void avalanche_demo();
 
 
 int main() {
@@ -213,6 +212,7 @@ int main() {
 			system("pause");
 		}
 	} while (main_menu_choice != 8);
+	free_all_memory();
 }
 
 int get_time() {
@@ -275,24 +275,29 @@ int initialize_blockchain() {
 
 	cout << "\nCreating the Genesis Block..." << endl;
 
-	appendd(blocks, block_count, block_capacity, BLOCK());
-	blocks[0].block_id = 1;
-	blocks[0].previous_block_id = 0;
-	blocks[0].index = 0;
-	blocks[0].next_block = nullptr; // to be updated when new blocks are added
-	blocks[0].additional_notes = "Genesis Block. Herd & Co. created PawChain out of concern for animal welfare: abandonment, overcrowded shelters, irresponsible ownership and illegal animal trading. Team: Shaheer Ahmad Mirza, Hania Nauman, Rameen Arjmand.";
+	BLOCK* g = new BLOCK();
+	g->block_type = 0;
+	g->block_id = 1;
+	g->previous_block_id = 0;
+	g->index = 0;
+	g->next_block = nullptr;
+	g->additional_notes = "Genesis Block. Herd & Co. created PawChain out of concern for animal welfare: abandonment, overcrowded shelters, irresponsible ownership and illegal animal trading. Team: Shaheer Ahmad Mirza, Hania Nauman, Rameen Arjmand.";
 
 	get_time();
+	g->timestamp = { seconds, minute, hour, day, month, year };
+	g->previous_hash = "0";
+	g->merkle_root = compute_merkle_root(*g);
+	g->hash = paw_hash(block_to_string(*g));
 
-	blocks[0].timestamp = { seconds, minute, hour, day, month, year }; // Initialize with a default timestamp
-	blocks[0].previous_hash = "0";
-	blocks[0].hash = paw_hash(block_to_string(blocks[0]));
+	the_block_chain.head_genesis_block = g;
+	the_block_chain.tail_last_block = g;
+	the_block_chain.block_count_chain_length = 1;
 
-	cout << "Genesis Block created at: " << blocks[0].timestamp.day << "/" << blocks[0].timestamp.month << "/" 
-		<< blocks[0].timestamp.year << " " << blocks[0].timestamp.hour << ":" << blocks[0].timestamp.minute << ":" 
-		<< blocks[0].timestamp.seconds << endl;
-	cout << "Genesis Block created with ID: " << blocks[0].block_id << endl;
-	cout << "Genesis Hash: " << blocks[0].hash << endl;
+	cout << "Genesis Block created at: " << g->timestamp.day << "/" << g->timestamp.month << "/"
+		<< g->timestamp.year << " " << g->timestamp.hour << ":" << g->timestamp.minute << ":"
+		<< g->timestamp.seconds << endl;
+	cout << "Genesis Block created with ID: " << g->block_id << endl;
+	cout << "Genesis Hash: " << g->hash << endl;
 
 
 
@@ -321,12 +326,6 @@ void create_account(string name, int starting_balance) {
 	appendd(users, user_count, user_capacity, acc);
 	number_of_users++;
 	cout << endl << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
-	
-	if (first_run == false) {
-
-		add_block(main_menu_choice);
-
-	}
 }
 int initialize_accounts() {
 	cout << "\nInitializing accounts..." << endl;
@@ -345,13 +344,25 @@ int initialize_accounts() {
 	return 0;
 }
 string paw_hash(string data) {
-	const unsigned long long seed = 378944654;
+	const unsigned long long seed = 378944654ULL;   // from the roll numbers
 	unsigned long long h = 0;
-	for (int i = 0 ; i<data.size();i++) {
-		h += static_cast<unsigned char>(data[i]) * (i + 1);
-		h ^= seed;
-		h *= 31;
+
+	for (size_t i = 0; i < data.size(); i++) {
+		h += static_cast<unsigned char>(data[i]) * (i + 1);   // step 1
+		h ^= seed;                                            // step 2
+		h *= 31;                                              // step 3
+		h ^= (h >> 13);                  // spread bits downward
+		h = (h << 7) | (h >> 57);        // rotate left by 7
 	}
+
+	// final mixing so every input bit affects every output bit
+	// (constants are the MurmurHash3 finalizer, credit it in a comment and your report)
+	h ^= (h >> 33);
+	h *= 0xff51afd7ed558ccdULL;
+	h ^= (h >> 33);
+	h *= 0xc4ceb9fe1a85ec53ULL;
+	h ^= (h >> 33);
+
 	stringstream ss;
 	ss << hex << setw(16) << setfill('0') << h;
 	return ss.str();
@@ -382,132 +393,112 @@ string block_to_string(const BLOCK& b) {
 			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
 			to_string(t.match_score) + "," + to_string(t.approval_count);
 	}
+	s += "|M," + b.merkle_root;
 	return s;
 }
-void add_block(int main_menu_choice) {
-	BLOCK b = BLOCK();
-	if (main_menu_choice == 1) {
+void add_block(int menu_choice) {
+	BLOCK* last = the_block_chain.tail_last_block;
+	BLOCK* b = new BLOCK();
 
-		b.change_in_accounts = users[user_count - 1];
-		b.block_type = 1;
-
+	if (menu_choice == 1) {
+		b->change_in_accounts = users[user_count - 1];
+		b->change_in_accounts.private_key = 0;   // never store on the chain
+		b->change_in_accounts.password = "";     // never store on the chain
+		b->block_type = 1;
 	}
-	else if (main_menu_choice == 4) {
-		b.change_in_pets = pets[pet_count - 1];
-		b.additional_notes = pets[pet_count - 1].additional_notes;
-		b.block_type = 4;
+	else if (menu_choice == 4) {
+		b->change_in_pets = pets[pet_count - 1];
+		b->additional_notes = pets[pet_count - 1].additional_notes;
+		b->block_type = 4;
 	}
-	b.block_id = block_count + 1;
-	b.index = block_count;
-	b.block_id = block_count + 1;
-	b.previous_block_id = blocks[block_count - 1].block_id;
 
-	/*
-	BLOCK b = BLOCK();
-	b.index = block_count;
-	b.block_id = block_count + 1;
-	b.previous_block_id = blocks[block_count - 1].block_id;
-	b.previous_hash = blocks[block_count - 1].hash;
-	b.transactions[0] = trans;
-	b.transaction_count = 1;
-	*/
+	b->index = last->index + 1;
+	b->block_id = last->block_id + 1;
+	b->previous_block_id = last->block_id;
+	b->previous_hash = last->hash;
+	b->next_block = nullptr;
+
 	get_time();
-	b.timestamp = { seconds,minute,hour,day,month,year };
+	b->timestamp = { seconds, minute, hour, day, month, year };
+	b->merkle_root = compute_merkle_root(*b);   // must be set before hashing
+	b->hash = paw_hash(block_to_string(*b));
 
-
-	b.previous_hash = blocks[block_count - 1].hash;
-	
-	b.hash = paw_hash(block_to_string(b));
-
-	appendd(blocks, block_count, block_capacity, b);
-
-	for (size_t i = 0;i + 1 < block_count;i++)
-		blocks[i].next_block = &blocks[i + 1];
-
-
-	the_block_chain.head_genesis_block = &blocks[0];
-	the_block_chain.tail_last_block = &blocks[block_count - 1];
-	the_block_chain.block_count_chain_length = block_count;
-
-
+	last->next_block = b;
+	the_block_chain.tail_last_block = b;
+	the_block_chain.block_count_chain_length++;
 }
 bool verify_chain() {
-	for (size_t i = 0;i < block_count;i++) {
-		if (blocks[i].hash != paw_hash(block_to_string(blocks[i]))) {
-			cout << "Block " << i << " has been changed!" << endl<<endl;
+	BLOCK* cur = the_block_chain.head_genesis_block;
+	BLOCK* prev = nullptr;
+
+	while (cur != nullptr) {
+		if (cur->hash != paw_hash(block_to_string(*cur))) {
+			cout << "Block " << cur->index << " has been changed (hash mismatch)!" << endl << endl;
 			return false;
 		}
-		if (i > 0 && blocks[i].previous_hash != blocks[i - 1].hash) {
-			cout << "Block " << i << " is not linked to block " << i - 1 << "!" << endl<<endl;
+		if (cur->merkle_root != compute_merkle_root(*cur)) {
+			cout << "Block " << cur->index << ": Merkle root does not match its transactions!" << endl << endl;
 			return false;
 		}
+		if (prev != nullptr && cur->previous_hash != prev->hash) {
+			cout << "Block " << cur->index << " is not linked to block " << prev->index << "!" << endl << endl;
+			return false;
+		}
+		prev = cur;
+		cur = cur->next_block;
 	}
-	cout << "Blockchain is valid." << endl<<endl;
+	cout << "Blockchain is valid." << endl << endl;
 	return true;
 }
 void view_blockchain() {
-	for (int i = 0;i < block_count;i++) {
-		if (i == 0) {
-			cout << "\n--- Block " << blocks[i].index << " ---" << endl;
-			cout << "Block ID:       " << blocks[i].block_id << endl;
-			cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
-				<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
-				<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
-			cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
-			cout << "Hash:           " << blocks[i].hash << endl;
-			cout << "Notes:          " << blocks[i].additional_notes << endl;
-			cout << "Transactions:   " << blocks[i].transaction_count << endl;
+	BLOCK* cur = the_block_chain.head_genesis_block;
+
+	while (cur != nullptr) {
+		cout << "\n--- Block " << cur->index << " ---" << endl;
+		cout << "Block ID:       " << cur->block_id << endl;
+		cout << "Time:           " << cur->timestamp.day << "/" << cur->timestamp.month << "/"
+			<< cur->timestamp.year << " " << cur->timestamp.hour << ":"
+			<< cur->timestamp.minute << ":" << cur->timestamp.seconds << endl;
+		cout << "Previous Hash:  " << cur->previous_hash << endl;
+		cout << "Merkle Root:    " << cur->merkle_root << endl;
+		cout << "Hash:           " << cur->hash << endl;
+		cout << "Notes:          " << cur->additional_notes << endl;
+		cout << "Transactions:   " << cur->transaction_count << endl;
+
+		if (cur->block_type == 1) {
+			cout << "Account Created: " << cur->change_in_accounts.owner_name
+				<< ", Account Number: " << cur->change_in_accounts.account_number
+				<< ", Balance: " << cur->change_in_accounts.balance
+				<< ", Role: " << cur->change_in_accounts.role
+				<< ", Public Key: " << cur->change_in_accounts.public_key << endl;
 		}
-		else if (blocks[i].block_type == 1) {
-				cout << "\n--- Block " << blocks[i].index << " ---" << endl;
-				cout << "Block ID:       " << blocks[i].block_id << endl;
-				cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
-					<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
-					<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
-				cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
-				cout << "Hash:           " << blocks[i].hash << endl;
-				cout << "Notes:          " << blocks[i].additional_notes << endl;
-				cout << "Transactions:   " << blocks[i].transaction_count << endl;
-				cout << "Account Created: " << blocks[i].change_in_accounts.owner_name
-					<< ", Account Number: " << blocks[i].change_in_accounts.account_number
-					<< ", Balance: " << blocks[i].change_in_accounts.balance
-					<< ", Role: " << blocks[i].change_in_accounts.role
-					<< ", Public Key: " << blocks[i].change_in_accounts.public_key
-					<< ", Private Key: " << blocks[i].change_in_accounts.private_key
-					<< endl;
-			}
-			else if (blocks[i].block_type == 4) {
-				cout << "\n--- Block " << blocks[i].index << " ---" << endl;
-				cout << "Block ID:       " << blocks[i].block_id << endl;
-				cout << "Time:           " << blocks[i].timestamp.day << "/" << blocks[i].timestamp.month << "/"
-					<< blocks[i].timestamp.year << " " << blocks[i].timestamp.hour << ":"
-					<< blocks[i].timestamp.minute << ":" << blocks[i].timestamp.seconds << endl;
-				cout << "Previous Hash:  " << blocks[i].previous_hash << endl;
-				cout << "Hash:           " << blocks[i].hash << endl;
-				cout << "Notes:          " << blocks[i].additional_notes << endl;
-				cout << "Transactions:   " << blocks[i].transaction_count << endl;
-				cout << "Pet Registered: " << blocks[i].change_in_pets.name
-					<< ", Species: " << blocks[i].change_in_pets.species
-					<< ", Activity Level: " << blocks[i].change_in_pets.activity_level
-					<< endl;
-			}
+		else if (cur->block_type == 4) {
+			cout << "Pet Registered: " << cur->change_in_pets.name
+				<< ", Species: " << cur->change_in_pets.species
+				<< ", Activity Level: " << cur->change_in_pets.activity_level << endl;
+		}
+		cur = cur->next_block;
 	}
 	cout << endl;
 	verify_chain();
 }
+
 void tamper_demo() {
+	BLOCK* first = the_block_chain.head_genesis_block;
+
 	cout << "Before tampering: " << endl;
 	verify_chain();
 
-	string original = blocks[0].additional_notes;
-	blocks[0].additional_notes = "hacked";
+	string original = first->additional_notes;
+	first->additional_notes = "hacked";
 	cout << "\nAfter changing block 0: " << endl;
 	verify_chain();
 
-	blocks[0].additional_notes = original;
+	first->additional_notes = original;
 	cout << "\nChange undone: " << endl;
 	verify_chain();
 }
+
 int read_int() {
 	int x;
 	while (!(cin >> x)) {
@@ -524,9 +515,11 @@ void register_user() {
 	cout << "Enter a password: ";
 	cin >> pass;
 
-	create_account(name, 100);          // prints the new account number
+	create_account(name, 100);   // prints the new account number
 	users[user_count - 1].role = "User";
 	users[user_count - 1].password = paw_hash(pass);
+
+	add_block(1);                // now the block has the role
 	cout << "Account created. Remember your account number!" << endl;
 }
 int login() {
@@ -586,7 +579,7 @@ void register_pet() {
 
 	appendd(pets, pet_count, pet_capacity, p);
 	cout << "Pet registered with ID " << p.pet_id << endl;
-	add_block(main_menu_choice);
+	add_block(4);
 }
 void view_pets() {
 	if (pet_count == 0) {
@@ -762,3 +755,66 @@ int display_welcome_image() {
 	}
 	return 0;
 }
+void free_all_memory() {
+	BLOCK* cur = the_block_chain.head_genesis_block;
+	while (cur != nullptr) {
+		BLOCK* next = cur->next_block;
+		delete cur;
+		cur = next;
+	}
+	the_block_chain.head_genesis_block = nullptr;
+	the_block_chain.tail_last_block = nullptr;
+	the_block_chain.block_count_chain_length = 0;
+
+	delete[] users;
+	users = nullptr;
+	user_count = 0;
+	user_capacity = 0;
+
+	delete[] pets;
+	pets = nullptr;
+	pet_count = 0;
+	pet_capacity = 0;
+}
+// Merkle root: hash each transaction, then hash the results in pairs until one is left.
+// Odd rule: if a level has an odd number of hashes, the last one is duplicated.
+// A block with no transactions uses the hash of an empty string.
+string compute_merkle_root(const BLOCK& b) {
+	if (b.transaction_count == 0) return paw_hash("");
+
+	string level[10];
+	int n = b.transaction_count;
+
+	for (int i = 0; i < n; i++) {
+		const TRANSACTION& t = b.transactions[i];
+		level[i] = paw_hash(to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
+			to_string(t.receiver_address) + "," + to_string(t.amount) + "," + to_string(t.fee) + "," +
+			to_string(t.pet_id));
+	}
+
+	while (n > 1) {
+		if (n % 2 == 1) {          // odd count: duplicate the last hash
+			level[n] = level[n - 1];
+			n++;
+		}
+		for (int i = 0; i < n / 2; i++)
+			level[i] = paw_hash(level[2 * i] + level[2 * i + 1]);
+		n = n / 2;
+	}
+	return level[0];
+}
+void avalanche_demo() {
+	string a = "Pawchain adoption 1";
+	string b = "Pawchain adoption 2";
+	string ha = paw_hash(a);
+	string hb = paw_hash(b);
+	int diff = 0;
+	for (int i = 0;i < ha.size();i++) {
+		int x = stoi(string(1, ha[i]), nullptr, 16) ^ stoi(string(1, hb[i]), nullptr, 16);
+		while (x) { diff += x & 1;x >>= 1; }
+	}
+	cout << a << " -> " << ha << endl;
+	cout << b << " -> " << hb << endl;
+	cout << diff << " of 64 bits differ (" << diff * 100 / 64 << "%)" << endl;
+}
+
