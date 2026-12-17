@@ -634,16 +634,20 @@ int initialize_welcome_image() {
 	box(16, 14, 38, 15, 'w');
 	box(15, 14, 40, 1, 'R');
 	box(18, 9, 34, 5, 's');
-	const string sign[5] = {
-		"###.##..###.###.###.###.###.###",
-		"#...#.#..#..#...#...#.#.#...#.#.#",
-		"###.##...#..##..###.#.#.#...###.##",
-		"..#.#.#..#..#.....#.#.#.#...#.#..#",
-		"###.##..###.###.###.#.#.###.#.#.###"
+	const string sign_letters[7][5] = {
+		{"###", "#.#", "###", "#..", "#.."}, // P
+		{"###", "#..", "##.", "#..", "###"}, // E
+		{"###", ".#.", ".#.", ".#.", ".#."}, // T
+		{"###", "#..", "###", "..#", "###"}, // S
+		{"#.#", "#.#", "###", "#.#", "#.#"}, // H
+		{"###", "#.#", "#.#", "#.#", "###"}, // O
+		{"###", "#.#", "###", "#..", "#.."}  // P
 	};
-	for (int row = 0; row < 5; row++)
-		for (int col = 0; col < static_cast<int>(sign[row].size()); col++)
-			if (sign[row][col] == '#') paint(19 + col, 9 + row, 't');
+	for (int letter = 0; letter < 7; letter++)
+		for (int row = 0; row < 5; row++)
+			for (int col = 0; col < 3; col++)
+				if (sign_letters[letter][row][col] == '#')
+					paint(20 + letter * 4 + col, 9 + row, 't');
 	// Striped awning.
 	for (int x = 16; x < 54; x++) {
 		char stripe = ((x - 16) / 4) % 2 == 0 ? 'p' : 'y';
@@ -661,19 +665,19 @@ int initialize_welcome_image() {
 	box(51, 27, 3, 2, 'o'); box(50, 26, 5, 1, 'g');
 
 	// A puppy and kitten, drawn large enough to read clearly in the windows.
-	box(22, 23, 5, 2, 'h');
-	paint(22, 22, 'h'); paint(23, 21, 'h'); paint(24, 21, 'h'); paint(25, 22, 'h'); paint(26, 22, 'h');
+	box(22, 22, 5, 2, 'h');
+	paint(21, 22, 'h'); paint(23, 21, 'h'); paint(24, 21, 'h'); paint(26, 21, 'h'); paint(27, 22, 'h');
 	paint(23, 23, 'n'); paint(25, 23, 'n'); paint(24, 24, 'e');
-	box(21, 25, 7, 1, 'h'); paint(20, 25, 'h'); paint(28, 25, 'h');
-	// Collar and a little food bowl in the puppy's window.
-	box(23, 26, 3, 1, 'p'); box(25, 26, 4, 1, 'y');
+	box(22, 25, 6, 1, 'h'); paint(21, 25, 'h'); paint(28, 25, 'h');
+	// Collar and a food bowl on the path by the entrance.
+	box(23, 25, 3, 1, 'p');
+	box(30, 32, 5, 1, 'B'); paint(31, 31, 'B'); paint(33, 31, 'B');
 
 	// Pointed ears, bright eyes, and whiskers make the second pet a kitten.
-	paint(42, 22, 'k'); paint(43, 21, 'k'); paint(44, 22, 'k');
-	paint(46, 22, 'k'); paint(47, 21, 'k'); paint(48, 22, 'k');
-	box(43, 22, 5, 3, 'k');
-	paint(44, 23, 'n'); paint(47, 23, 'n'); paint(45, 24, 'e'); paint(46, 24, 'e');
-	paint(42, 24, 'm'); paint(41, 23, 'm'); paint(49, 23, 'm'); paint(50, 24, 'm');
+	paint(42, 21, 'k'); paint(43, 21, 'k'); paint(47, 21, 'k'); paint(48, 21, 'k');
+	box(42, 22, 6, 3, 'k');
+	paint(43, 23, 'n'); paint(46, 23, 'n'); paint(44, 24, 'e'); paint(45, 24, 'e');
+	paint(41, 24, 'm'); paint(49, 24, 'm');
 	box(43, 25, 5, 1, 'k');
 
 	// Little paw prints on the path.
@@ -705,6 +709,7 @@ int initialize_welcome_image() {
 		case 'k': r = 238; g = 177; b = 110; break; // kitten
 		case 'a': r = 245; g = 245; b = 238; break; // cream pets
 		case 'm': r = 124; g = 102; b = 91; break;
+		case 'B': r = 92; g = 174; b = 224; break; // water bowl
 		default: r = 165; g = 220; b = 238; break; // clear sky
 		}
 	};
