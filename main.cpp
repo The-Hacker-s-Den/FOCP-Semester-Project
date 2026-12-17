@@ -19,12 +19,15 @@ int initialize_accounts();
 int read_int();
 void register_user();
 int login();
+int make_transaction();
+int transaction_type;
 void register_pet();
 void view_pets();
 const int welcome_image_height = 35, welcome_image_width = 70;
 int welcome_image[welcome_image_height][welcome_image_width][3];
 int initialize_welcome_image();
 int display_welcome_image();
+
 
 
 bool first_run = true;
@@ -185,7 +188,8 @@ int main() {
 			system("pause");
 		}
 		else if (main_menu_choice == 3) {
-			cout << "Make Transaction selected." << endl;
+			make_transaction();
+			system("pause");
 
 		}
 		else if (main_menu_choice == 4) {
@@ -416,6 +420,15 @@ void add_block(int menu_choice) {
 		b->change_in_pets = pets[pet_count - 1];
 		b->additional_notes = pets[pet_count - 1].additional_notes;
 		b->block_type = 4;
+	}
+
+	else if (main_menu_choice == 3) {
+		b->block_type = 3 * 10;
+		if (transaction_type == 4) {
+			b->block_type += 4;
+			b->change_in_accounts.password = users[current_user].password;
+			b->additional_notes = "Password changed for account number " + to_string(users[current_user].account_number) + "\nNew Password: " + users[current_user].password;
+		}
 	}
 
 	b->index = last->index + 1;
@@ -661,6 +674,65 @@ void view_pets() {
 			<< " | " << (pets[i].flagged ? "FLAGGED" : "OK") << endl;
 	}
 }
+int make_transaction() {
+
+	if (current_user == -1) {
+		cout << "Please log in first." << endl;
+		return 1;
+	}
+	cout << "What type of transaction would you like to make?" << endl;
+	cout << "1. Send PAW Coins to another user" << endl;
+	cout << "2. Transfer ownership of a pet" << endl;
+	cout << "3. Change pet details (only for admin)" << endl;
+	cout << "4. Change Password" << endl;
+	cout << "Enter your choice (1 - 4): ";
+	cin >> transaction_type;
+
+	if (transaction_type < 1 || transaction_type > 4) {
+		cout << "Invalid choice. Transaction cancelled." << endl;
+		return 1;
+	}
+	if (transaction_type == 3 && ((users[current_user].role != "Officer") || (users[current_user].role != "Manager") || (users[current_user].role != "Vet"))) {
+		cout << "Only admin can change pet details." << endl;
+		return 1;
+	}
+	if (transaction_type == 4) {
+		string new_password;
+		cout << "Enter your new password: ";
+		cin >> new_password;
+		users[current_user].password = paw_hash(new_password);
+		cout << "Password changed successfully." << endl;
+
+
+		add_block(main_menu_choice); // Add the password change to the blockchain
+
+
+
+		return 0;
+	}
+	/*
+
+	TRANSACTION trans = TRANSACTION();
+	trans.transaction_id = transaction_count + 1;
+	cout << "Enter receiver's account number: ";
+	trans.receiver_address = read_int();
+	cout << "Enter amount to send: ";
+	trans.amount = read_int();
+	cout << "Enter transaction fee: ";
+	trans.fee = read_int();
+	cout << "Enter pet ID (if applicable, else enter 0): ";
+	trans.pet_id = read_int();
+	trans.sender_address = users[current_user].account_number;
+	trans.match_score = 0; // Placeholder for match score calculation
+	trans.approval_count = 0; // Placeholder for approval count
+	appendd(transactions, transaction_count, transaction_capacity, trans);
+	transaction_count++;
+	cout << "Transaction created with ID: " << trans.transaction_id << endl;
+	add_block(main_menu_choice); // Add the transaction to the blockchain
+	*/
+	return 0;
+}
+
 int fullscreen() {
 
 
