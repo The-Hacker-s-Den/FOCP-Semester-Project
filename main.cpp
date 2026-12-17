@@ -450,7 +450,7 @@ string block_to_string(const BLOCK& b) {
 		s += "|" + to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
 			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
 			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
-			to_string(t.match_score) + "," + to_string(t.approval_count) + profile_to_string(t.adopter_profile);
+			to_string(t.match_score) + "," + to_string(t.approval_count) +","+ profile_to_string(t.adopter_profile);
 	}
 	s += "|M," + b.merkle_root;
 	return s;
