@@ -10,33 +10,6 @@
 #include<algorithm>
 using namespace std;
 
-int main_menu();
-int fullscreen();
-int welcome();
-int initialize_blockchain();
-int get_time();
-bool account_number_exists(unsigned long int number);
-void create_account(string name, int starting_balance);
-int initialize_accounts();
-int read_int();
-void register_user();
-int login();
-int make_transaction();
-int transaction_type;
-void register_pet();
-void view_pets();
-const int welcome_image_height = 35, welcome_image_width = 70;
-int welcome_image[welcome_image_height][welcome_image_width][3];
-int initialize_welcome_image();
-int display_welcome_image();
-
-
-
-bool first_run = true;
-unsigned int number_of_users = 0;
-int hour, minute, seconds, day, month, year;
-int main_menu_choice;
-
 struct ACCOUNT {
 	unsigned long int account_number;
 	string owner_name;
@@ -47,13 +20,22 @@ struct ACCOUNT {
 	string password;
 };
 
-struct TIMEE{
+struct TIMEE {
 	int seconds;
 	int minute;
 	int hour;
 	int day;
 	int month;
 	int year;
+};
+
+
+struct MATCH_PROFILE {
+	int living = 0;
+	int activity = 0;
+	int care = 0;
+	int experience = 0;
+	int medical = 0;
 };
 
 struct TRANSACTION {
@@ -67,6 +49,7 @@ struct TRANSACTION {
 	int pet_id;
 	int match_score;
 	int approval_count;
+	MATCH_PROFILE adopter_profile;
 };
 
 struct PET {
@@ -77,7 +60,12 @@ struct PET {
 	bool flagged;
 	int activity_level;
 	string additional_notes;
+	int living_requirement = 1;
+	int care_requirement = 1;
+	int experience_requirement = 1;
+	int medical_requirement = 1;
 };
+
 struct BLOCK {
 	int block_type; //1 for account creation etc. same as main menu
 	unsigned long int index;
@@ -114,12 +102,18 @@ vector <PET> pets;
 
 */
 
+bool first_run = true;
+unsigned int number_of_users = 0;
+int hour, minute, seconds, day, month, year;
+int main_menu_choice;
+
 int current_user = -1;   // -1 means nobody is logged in
 unsigned long long total_attempts = 0;
 int blocks_mined = 0;
 double total_mining_ms = 0;
 const int PAWLOCK_REPORT_BLOCK = 90;
 const int PAWLOCK_UNLOCK_BLOCK = 91;
+const int PAWMATCH_REVIEW_BLOCK = 92;
 
 
 BLOCKCHAIN the_block_chain;
@@ -150,13 +144,25 @@ void appendd(anything*& arr, int& count, int& capacity, const anything& item) {
 	arr[count] = item;
 	count++;
 }
-
-
-
-
-
-
-
+int main_menu();
+int fullscreen();
+int welcome();
+int initialize_blockchain();
+int get_time();
+bool account_number_exists(unsigned long int number);
+void create_account(string name, int starting_balance);
+int initialize_accounts();
+int read_int();
+void register_user();
+int login();
+int make_transaction();
+int transaction_type;
+void register_pet();
+void view_pets();
+const int welcome_image_height = 35, welcome_image_width = 70;
+int welcome_image[welcome_image_height][welcome_image_width][3];
+int initialize_welcome_image();
+int display_welcome_image();
 string compute_merkle_root(const BLOCK& b);
 string paw_hash(string data);
 string block_to_string(const BLOCK& b);
@@ -175,7 +181,12 @@ bool update_pawlock(int pet_id, bool flag, const string& reason);
 void append_block_to_chain(BLOCK* b);
 bool verify_pawlock_event(const BLOCK& b);
 
-
+int read_match_level(const string& prompt);
+MATCH_PROFILE read_adopter_profile();
+int calculate_pawmatch(const PET& p, const MATCH_PROFILE& adopter);
+string pawmatch_result(int score);
+string profile_to_string(const MATCH_PROFILE& profile);
+bool verify_pawmatch_record(const BLOCK& b);
 
 int main() {
 	fullscreen();
@@ -409,7 +420,8 @@ string block_to_string(const BLOCK& b) {
 			to_string(a.public_key) + "," + to_string(a.balance);
 	}
 	else if (b.block_type == 4 || b.block_type == 32 || b.block_type == 33 ||
-		b.block_type == PAWLOCK_REPORT_BLOCK || b.block_type == PAWLOCK_UNLOCK_BLOCK) {
+		b.block_type == PAWMATCH_REVIEW_BLOCK || b.block_type == PAWLOCK_REPORT_BLOCK ||
+		b.block_type == PAWLOCK_UNLOCK_BLOCK) {
 
 		const PET& p = b.change_in_pets;
 
@@ -418,6 +430,10 @@ string block_to_string(const BLOCK& b) {
 			to_string(p.owner_account) + "," +
 			to_string(p.flagged) + "," +
 			to_string(p.activity_level) + "," +
+			to_string(p.living_requirement) + "," +
+			to_string(p.care_requirement) + "," +
+			to_string(p.experience_requirement) + "," +
+			to_string(p.medical_requirement) + "," +
 			p.additional_notes;
 
 		if (b.block_type == PAWLOCK_REPORT_BLOCK ||
@@ -434,7 +450,7 @@ string block_to_string(const BLOCK& b) {
 		s += "|" + to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
 			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
 			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
-			to_string(t.match_score) + "," + to_string(t.approval_count);
+			to_string(t.match_score) + "," + to_string(t.approval_count) + profile_to_string(t.adopter_profile);
 	}
 	s += "|M," + b.merkle_root;
 	return s;
@@ -550,6 +566,15 @@ bool verify_chain() {
 
 			return false;
 		}
+		if ((cur->block_type == 32 ||
+			cur->block_type == PAWMATCH_REVIEW_BLOCK) &&
+			!verify_pawmatch_record(*cur)) {
+
+			cout << "Block " << cur->index
+				<< ": Invalid PawMatch assessment!" << endl;
+
+			return false;
+		}
 		prev = cur;
 		cur = cur->next_block;
 	}
@@ -612,6 +637,17 @@ void view_blockchain() {
 			cout << "Password changed for account number "
 				<< cur->change_in_accounts.account_number
 				<< ". New Password Hash: " << cur->change_in_accounts.password << endl;
+		}
+		if (cur->block_type == 32 ||
+			cur->block_type == PAWMATCH_REVIEW_BLOCK) {
+
+			cout << "PawMatch Score: "
+				<< cur->transactions[0].match_score
+				<< "/100" << endl;
+
+			cout << "Assessment: "
+				<< pawmatch_result(cur->transactions[0].match_score)
+				<< endl;
 		}
 		cur = cur->next_block;
 	}
@@ -750,7 +786,11 @@ void register_pet() {
 		cout << "Enter 1, 2 or 3: ";
 		p.activity_level = read_int();
 	}
-
+	cout << "\nPet Requirements (1 = Low, 2 = Moderate, 3 = High)\n";
+	p.living_requirement = read_match_level("Living space requirement: ");
+	p.care_requirement = read_match_level("Care availability requirement: ");
+	p.experience_requirement = read_match_level("Experience requirement: ");
+	p.medical_requirement = read_match_level("Medical care requirement: ");
 	p.owner_account = users[current_user].account_number; // shelter owns it
 	p.flagged = false;
 
@@ -824,7 +864,9 @@ int make_transaction() {
 				receiver_found = true;
 
 				// Update the last transaction
-				last_transactions->transaction_id++;// Increment transaction ID
+				unsigned long int next_id = last_transactions->transaction_id + 1;
+				*last_transactions = TRANSACTION{};
+				last_transactions->transaction_id = next_id;
 				last_transactions->receiver_address = receiver_account;
 				last_transactions->amount = amount;
 				last_transactions->fee = fee;
@@ -900,21 +942,72 @@ int make_transaction() {
 			}
 		}
 		if (pet_found && owner_found) {
+
 			if (!can_transfer_pet(pet_id)) {
 				cout << "This pet is PawLocked. Transfer denied." << endl;
 				return 1;
 			}
-			pets[pet_index].owner_account = new_owner_account; // Transfer ownership
 
-			// Update the last transaction for pet transfer
-			last_transactions->transaction_id++;// Increment transaction ID
+			if (new_owner_account == users[current_user].account_number) {
+				cout << "Cannot transfer a pet to yourself." << endl;
+				return 1;
+			}
+
+			MATCH_PROFILE profile = read_adopter_profile();
+
+			int score = calculate_pawmatch(pets[pet_index], profile);
+
+			if (score < 0) {
+				cout << "Invalid PawMatch profile." << endl;
+				return 1;
+			}
+
+			cout << "PawMatch: " << score << "/100 - "
+				<< pawmatch_result(score) << endl;
+
+			unsigned long int next_id =
+				last_transactions->transaction_id + 1;
+
+			*last_transactions = TRANSACTION{};
+
+			last_transactions->transaction_id = next_id;
+			last_transactions->sender_address =
+				users[current_user].account_number;
 			last_transactions->receiver_address = new_owner_account;
-			last_transactions->amount = 0; // No coins involved in pet transfer
-			last_transactions->fee = 0; // No fee for pet transfer
-			last_transactions->sender_address = users[current_user].account_number;
 			last_transactions->pet_id = pet_id;
-			add_block(main_menu_choice); // Add the pet transfer to the blockchain
-			cout << "Ownership of pet ID " << pet_id << " transferred to account " << new_owner_account << "." << endl;
+			last_transactions->match_score = score;
+			last_transactions->adopter_profile = profile;
+
+			get_time();
+
+			last_transactions->timestamp = {
+				seconds, minute, hour, day, month, year
+			};
+
+			if (score < 65) {
+				BLOCK* b = new BLOCK();
+
+				b->block_type = PAWMATCH_REVIEW_BLOCK;
+				b->change_in_pets = pets[pet_index];
+				b->transactions[0] = *last_transactions;
+				b->transaction_count = 1;
+
+				b->additional_notes =
+					"Adoption assessment requires review. No transfer.";
+
+				append_block_to_chain(b);
+
+				cout << "Adoption recorded for additional review." << endl;
+				cout << "Ownership remains unchanged." << endl;
+
+				return 0;
+			}
+			pets[pet_index].owner_account = new_owner_account;
+
+			add_block(3);
+
+			cout << "Ownership transferred to account "
+				<< new_owner_account << "." << endl;
 		}
 		if (!pet_found) {
 			cout << "Pet ID not found." << endl;
@@ -986,14 +1079,7 @@ int make_transaction() {
 					cout << "Invalid choice. Please try again." << endl;
 				}
 			}while(pet_details_to_change != 0);
-			last_pet_info_change->pet_id = pets[pet_index].pet_id;
-			last_pet_info_change->name = pets[pet_index].name;
-			last_pet_info_change->species = pets[pet_index].species;
-			last_pet_info_change->activity_level = pets[pet_index].activity_level;
-			last_pet_info_change->additional_notes = pets[pet_index].additional_notes;
-			last_pet_info_change->owner_account = pets[pet_index].owner_account;
-			last_pet_info_change->flagged = pets[pet_index].flagged;
-
+			*last_pet_info_change = pets[pet_index];
 			add_block(main_menu_choice); // Add the pet info change to the blockchain
 
 		}
@@ -1189,20 +1275,22 @@ void free_all_memory() {
 // Odd rule: if a level has an odd number of hashes, the last one is duplicated.
 // A block with no transactions uses the hash of an empty string.
 string compute_merkle_root(const BLOCK& b) {
-	if (b.transaction_count == 0) return paw_hash("");
-
+	if (b.transaction_count == 0)
+		return paw_hash("");
 	string level[10];
 	int n = b.transaction_count;
-
 	for (int i = 0; i < n; i++) {
 		const TRANSACTION& t = b.transactions[i];
-		level[i] = paw_hash(to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
-			to_string(t.receiver_address) + "," + to_string(t.amount) + "," + to_string(t.fee) + "," +
-			to_string(t.pet_id));
-	}
 
+		level[i] = paw_hash(
+			to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
+			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
+			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
+			to_string(t.match_score) + "," + profile_to_string(t.adopter_profile)
+		);
+	}
 	while (n > 1) {
-		if (n % 2 == 1) {          // odd count: duplicate the last hash
+		if (n % 2 == 1) {
 			level[n] = level[n - 1];
 			n++;
 		}
@@ -1423,6 +1511,10 @@ bool verify_pawlock_event(const BLOCK& b) {
 		before->name != after.name ||
 		before->species != after.species ||
 		before->activity_level != after.activity_level ||
+		before->living_requirement != after.living_requirement ||
+		before->care_requirement != after.care_requirement ||
+		before->experience_requirement != after.experience_requirement ||
+		before->medical_requirement != after.medical_requirement ||
 		before->additional_notes != after.additional_notes)
 		return false;
 
@@ -1437,4 +1529,106 @@ bool verify_pawlock_event(const BLOCK& b) {
 	}
 
 	return false;
+}
+int read_match_level(const string& prompt) {
+	cout << prompt;
+	int value = read_int();
+
+	while (value < 1 || value > 3) {
+		cout << "Enter 1, 2 or 3: ";
+		value = read_int();
+	}
+
+	return value;
+}
+MATCH_PROFILE read_adopter_profile() {
+	MATCH_PROFILE adopter;
+
+	cout << "\nAdopter Profile (1 = Low, 2 = Moderate, 3 = High)\n";
+
+	adopter.living = read_match_level("Living space available: ");
+	adopter.activity = read_match_level("Activity commitment: ");
+	adopter.care = read_match_level("Care availability: ");
+	adopter.experience = read_match_level("Pet care experience: ");
+	adopter.medical = read_match_level("Medical care availability: ");
+
+	return adopter;
+}
+int calculate_pawmatch(const PET& p, const MATCH_PROFILE& adopter) {
+	int required[5] = {
+		p.living_requirement,
+		p.activity_level,
+		p.care_requirement,
+		p.experience_requirement,
+		p.medical_requirement
+	};
+
+	int available[5] = {
+		adopter.living,
+		adopter.activity,
+		adopter.care,
+		adopter.experience,
+		adopter.medical
+	};
+
+	int weights[5] = { 25, 25, 20, 15, 15 };
+	double score = 0;
+
+	for (int i = 0; i < 5; i++) {
+		if (required[i] < 1 || required[i] > 3 ||
+			available[i] < 1 || available[i] > 3)
+			return -1;
+
+		double ratio =
+			static_cast<double>(available[i]) / required[i];
+
+		if (ratio > 1.0)
+			ratio = 1.0;
+
+		score += weights[i] * ratio;
+	}
+
+	return static_cast<int>(score + 0.5);
+}
+string pawmatch_result(int score) {
+	if (score < 0 || score > 100)
+		return "Invalid Score";
+
+	if (score >= 85)
+		return "Excellent Match";
+
+	if (score >= 65)
+		return "Suitable Match";
+
+	return "Additional Review Required";
+}
+string profile_to_string(const MATCH_PROFILE& p) {
+	return to_string(p.living) + "," +
+		to_string(p.activity) + "," +
+		to_string(p.care) + "," +
+		to_string(p.experience) + "," +
+		to_string(p.medical);
+}
+bool verify_pawmatch_record(const BLOCK& b) {
+	if (b.transaction_count != 1)
+		return false;
+
+	const TRANSACTION& t = b.transactions[0];
+	const PET& p = b.change_in_pets;
+
+	int score = calculate_pawmatch(p, t.adopter_profile);
+
+	if (score < 0 ||
+		score != t.match_score ||
+		t.pet_id != p.pet_id ||
+		p.flagged ||
+		t.sender_address == t.receiver_address)
+		return false;
+
+	if (b.block_type == PAWMATCH_REVIEW_BLOCK)
+		return score < 65 &&
+		p.owner_account == t.sender_address;
+
+	return score >= 65 &&
+		p.owner_account == t.receiver_address;
 }
