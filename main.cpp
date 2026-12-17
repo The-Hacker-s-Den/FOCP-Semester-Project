@@ -8,6 +8,7 @@
 #include<iomanip>
 #include<limits>
 #include<algorithm>
+#include<fstream>
 using namespace std;
 
 struct ACCOUNT {
@@ -50,6 +51,11 @@ struct TRANSACTION {
 	int match_score;
 	int approval_count;
 	MATCH_PROFILE adopter_profile;
+	int status = 0;                           // 0 = pending, 1 = confirmed, 2 = rejected
+	int tx_type = 1;                          // 1 = coin transfer, 2 = pet adoption, 3 = coinbase reward
+	unsigned long long signature = 0;         // sender's toy digital signature
+	unsigned long int approver[3] = { 0, 0, 0 };        // validators who approved (2-of-3 multi-sig)
+	unsigned long long approval_sig[3] = { 0, 0, 0 };   // their signatures
 };
 
 struct PET {
@@ -114,11 +120,20 @@ double total_mining_ms = 0;
 const int PAWLOCK_REPORT_BLOCK = 90;
 const int PAWLOCK_UNLOCK_BLOCK = 91;
 const int PAWMATCH_REVIEW_BLOCK = 92;
-
+const int MINED_BATCH_BLOCK = 40;          // coinbase + fee-ordered coin transfers
+const int MEMPOOL_MAX = 50;
+const int ADOPTION_APPROVALS_NEEDED = 2;   // 2-of-3 multi-signature
+const int REJECT_LOG_MAX = 200;
+const string SAVE_FILE = "pawchain_save.txt";
 
 BLOCKCHAIN the_block_chain;
 TRANSACTION* last_transactions = new TRANSACTION();
 PET* last_pet_info_change = new PET();
+TRANSACTION mempool[MEMPOOL_MAX];          // pending transactions
+int mempool_count = 0;
+string reject_reasons[REJECT_LOG_MAX];     // log of rejected transactions (for the statistics report)
+unsigned long int reject_senders[REJECT_LOG_MAX];
+int reject_count = 0;
 
 ACCOUNT* users = nullptr;
 int user_count = 0;
@@ -180,13 +195,39 @@ bool can_transfer_pet(int pet_id);
 bool update_pawlock(int pet_id, bool flag, const string& reason);
 void append_block_to_chain(BLOCK* b);
 bool verify_pawlock_event(const BLOCK& b);
-
 int read_match_level(const string& prompt);
 MATCH_PROFILE read_adopter_profile();
 int calculate_pawmatch(const PET& p, const MATCH_PROFILE& adopter);
 string pawmatch_result(int score);
 string profile_to_string(const MATCH_PROFILE& profile);
 bool verify_pawmatch_record(const BLOCK& b);
+void log_rejection(unsigned long int sender, const string& reason);
+string tx_to_string(const TRANSACTION& t);
+// crypto ledger
+unsigned long long mod_pow(unsigned long long base, unsigned long long exp, unsigned long long mod);
+void generate_keypair(int& private_key, int& public_key);
+unsigned long long sign_message(const string& msg, int private_key);
+bool verify_signature(const string& msg, unsigned long long sig, int public_key);
+string tx_message(const TRANSACTION& t);
+string approval_message(const TRANSACTION& t);
+void sign_transaction(TRANSACTION& t, const ACCOUNT& sender);
+bool verify_ledger();
+void add_account_block(int user_index);
+void tamper_transaction_demo();
+// mempool mining
+bool submit_coin_transaction();
+bool submit_adoption_transaction();
+void view_mempool();
+void approve_adoption_menu();
+void mine_menu();
+// persistence stats
+bool save_all(const string& filename);
+bool load_all(const string& filename);
+void statistics_report();
+void chain_explorer_menu();
+void avalanche_menu();
+void print_special_block_info(const BLOCK* b);
+
 
 int main() {
 	fullscreen();
@@ -214,7 +255,6 @@ int main() {
 		else if (main_menu_choice == 3) {
 			make_transaction();
 			system("pause");
-
 		}
 		else if (main_menu_choice == 4) {
 			cout << "Register a pet selected." << endl;
@@ -222,7 +262,7 @@ int main() {
 			system("pause");
 		}
 		else if (main_menu_choice == 5) {
-			cout << "View Blockchain selected." << endl<<endl;
+			cout << "View Blockchain selected." << endl << endl;
 			view_blockchain();
 			system("pause");
 		}
@@ -237,13 +277,24 @@ int main() {
 			system("pause");
 		}
 		else if (main_menu_choice == 8) {
-			cout << "Exiting the program." << endl;
+			cout << "Exiting the program." << endl << endl;
+			statistics_report();          // session summary
+			system("pause");
 		}
 		else if (main_menu_choice == 9) {
 			cout << "Pawlock selected." << endl;
 			pawlock_menu();
 			system("pause");
 		}
+		else if (main_menu_choice == 10) { view_mempool();          system("pause"); }
+		else if (main_menu_choice == 11) { approve_adoption_menu(); system("pause"); }
+		else if (main_menu_choice == 12) { mine_menu();             system("pause"); }
+		else if (main_menu_choice == 13) { save_all(SAVE_FILE);     system("pause"); }
+		else if (main_menu_choice == 14) { load_all(SAVE_FILE);     system("pause"); }
+		else if (main_menu_choice == 15) { statistics_report();     system("pause"); }
+		else if (main_menu_choice == 16) { chain_explorer_menu();   system("pause"); }
+		else if (main_menu_choice == 17) { avalanche_menu();        system("pause"); }
+		else if (main_menu_choice == 18) { tamper_transaction_demo(); system("pause"); }
 		else {
 			cout << "Invalid choice. Please try again." << endl;
 			system("pause");
@@ -251,7 +302,28 @@ int main() {
 	} while (main_menu_choice != 8);
 	free_all_memory();
 }
+void log_rejection(unsigned long int sender, const string& reason) {
+	if (reject_count < REJECT_LOG_MAX) {
+		reject_senders[reject_count] = sender;
+		reject_reasons[reject_count] = reason;
+	}
+	reject_count++;   // keeps counting even if the log is full
+}
 
+// ONE function that turns a transaction into text. The block hash AND the Merkle root both use it,
+// so every field (signature, approvals, status, timestamp...) is protected against tampering.
+string tx_to_string(const TRANSACTION& t) {
+	string s = to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
+		to_string(t.receiver_address) + "," + to_string(t.amount) + "," + to_string(t.fee) + "," +
+		to_string(t.pet_id) + "," + to_string(t.match_score) + "," + to_string(t.approval_count) + "," +
+		profile_to_string(t.adopter_profile) + "," + to_string(t.tx_type) + "," +
+		to_string(t.status) + "," + to_string(t.signature) + "," +
+		to_string(t.timestamp.day) + "/" + to_string(t.timestamp.month) + "/" + to_string(t.timestamp.year) + " " +
+		to_string(t.timestamp.hour) + ":" + to_string(t.timestamp.minute) + ":" + to_string(t.timestamp.seconds);
+	for (int k = 0; k < 3; k++)
+		s += "," + to_string(t.approver[k]) + ":" + to_string(t.approval_sig[k]);
+	return s;
+}
 int get_time() {
 	auto now = chrono::system_clock::now();
 	time_t time_now = chrono::system_clock::to_time_t(now);
@@ -297,13 +369,22 @@ int main_menu() {
 	cout << endl << "Welcome to the Blockchain Simulation!" << endl;
 	cout << "1. Create Account" << endl;
 	cout << "2. Login" << endl;
-	cout << "3. Make Transaction" << endl;
+	cout << "3. Make Transaction (goes to the mempool)" << endl;
 	cout << "4. Register a pet" << endl;
 	cout << "5. View Blockchain" << endl;
 	cout << "6. View Pets" << endl;
 	cout << "7. Tamper Demo" << endl;
 	cout << "8. Exit" << endl;
 	cout << "9. PawLock" << endl;
+	cout << "10. View Mempool" << endl;
+	cout << "11. Approve Adoption (validators)" << endl;
+	cout << "12. Mine Block (validators)" << endl;
+	cout << "13. Save Blockchain" << endl;
+	cout << "14. Load Blockchain" << endl;
+	cout << "15. Statistics Report" << endl;
+	cout << "16. Chain Explorer" << endl;
+	cout << "17. Avalanche Demo" << endl;
+	cout << "18. Tamper a Transaction" << endl;
 	cout << "Please select an option: ";
 	return read_int();
 }
@@ -361,8 +442,7 @@ void create_account(string name, int starting_balance) {
 	} while (account_number_exists(acc.account_number));
 	acc.owner_name = name;
 	acc.balance = starting_balance;
-	acc.private_key = rand() % 9000 + 1000;
-	acc.public_key = (acc.private_key * 7) % 10007;
+	generate_keypair(acc.private_key, acc.public_key);
 	appendd(users, user_count, user_capacity, acc);
 	number_of_users++;
 	cout << endl << name << "\t| Account No: " << acc.account_number << "\t| Balance: " << acc.balance << " PAW Coins" << endl;
@@ -381,6 +461,8 @@ int initialize_accounts() {
 	users[0].password = paw_hash("manager123");
 	users[1].password = paw_hash("vet123");
 	users[2].password = paw_hash("officer123");
+	for (int i = 0; i < 3; i++)
+		add_account_block(i);
 	return 0;
 }
 string paw_hash(string data) {
@@ -445,13 +527,8 @@ string block_to_string(const BLOCK& b) {
 		}
 	}
 
-	for (int i = 0; i < b.transaction_count; i++) {
-		const TRANSACTION& t = b.transactions[i];
-		s += "|" + to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
-			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
-			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
-			to_string(t.match_score) + "," + to_string(t.approval_count) +","+ profile_to_string(t.adopter_profile);
-	}
+	for (int i = 0; i < b.transaction_count; i++)
+		s += "|" + tx_to_string(b.transactions[i]);
 	s += "|M," + b.merkle_root;
 	return s;
 }
@@ -578,7 +655,8 @@ bool verify_chain() {
 		prev = cur;
 		cur = cur->next_block;
 	}
-
+	if (!verify_ledger())
+		valid = false;
 	if (!valid) {
 		cout << "Blockchain is invalid!" << endl << endl;
 		return false;
@@ -841,179 +919,11 @@ int make_transaction() {
 	}
 
 	if (transaction_type == 1) {
-		unsigned long int receiver_account;
-		float amount = 0.0, fee = 0.0;
-		cout << "Enter receiver's account number: ";
-		cin >> receiver_account;
-		cout << "Enter amount to send: ";
-		cin >> amount;
-		if (amount <= 0 || fee < 0) {
-			cout << "Amount must be positive." << endl;
-			return 1;
-		}
-		fee = 0.01 * amount; // 1% fee
-		if (users[current_user].balance < amount + fee) {
-			cout << "Insufficient balance for this transaction." << endl;
-			return 1;
-		}
-		bool receiver_found = false;
-		for (int i = 0; i < user_count; i++) {
-			if (users[i].account_number == receiver_account) {
-				users[i].balance += amount; // Add to receiver's balance
-				users[current_user].balance -= (amount + fee); // Deduct from sender's balance
-				receiver_found = true;
-
-				// Update the last transaction
-				unsigned long int next_id = last_transactions->transaction_id + 1;
-				*last_transactions = TRANSACTION{};
-				last_transactions->transaction_id = next_id;
-				last_transactions->receiver_address = receiver_account;
-				last_transactions->amount = amount;
-				last_transactions->fee = fee;
-				last_transactions->sender_address = users[current_user].account_number;
-				add_block(main_menu_choice); // Add the transaction to the blockchain
-				cout << "Transaction successful. Sent " << amount << " PAW Coins to account " << receiver_account << ". Fee: " << fee << " PAW Coins." << endl;
-				break;
-			}
-		}
-		if (!receiver_found) {
-			cout << "Receiver account not found." << endl;
-			return 1;
-		}
-
-
-		/*
-
-		TRANSACTION trans = TRANSACTION();
-		trans.transaction_id = transaction_count + 1;
-		cout << "Enter receiver's account number: ";
-		trans.receiver_address = read_int();
-		cout << "Enter amount to send: ";
-		trans.amount = read_int();
-		cout << "Enter transaction fee: ";
-		trans.fee = read_int();
-		cout << "Enter pet ID (if applicable, else enter 0): ";
-		trans.pet_id = read_int();
-		trans.sender_address = users[current_user].account_number;
-		trans.match_score = 0; // Placeholder for match score calculation
-		trans.approval_count = 0; // Placeholder for approval count
-		appendd(transactions, transaction_count, transaction_capacity, trans);
-		transaction_count++;
-		cout << "Transaction created with ID: " << trans.transaction_id << endl;
-		add_block(main_menu_choice); // Add the transaction to the blockchain
-		*/
-		return 0;
+		return submit_coin_transaction() ? 0 : 1;
 	}
 
 	if (transaction_type == 2) {
-		int pet_id, pet_index, new_owner_index;
-		unsigned long int new_owner_account;
-		cout << "Enter the pet ID to transfer ownership: ";
-		cin >> pet_id;
-		cout << "Enter the new owner's account number: ";
-		cin >> new_owner_account;
-		bool pet_found = false, owner_found = false;
-		for (int i = 0; i < pet_count; i++) {
-			if (pets[i].pet_id == pet_id) {
-				pet_found = true;
-				pet_index = i;
-				if (pets[i].owner_account != users[current_user].account_number) {
-					cout << "You do not own this pet. Transfer denied." << endl;
-					return 1;
-				}
-
-			}
-		}
-		if (!pet_found) {
-			cout << "Pet ID not found." << endl;
-			return 1;
-		}
-		else if (pet_found) {
-			for (int i = 0; i < user_count; i++) {
-				if (users[i].account_number == new_owner_account) {
-					owner_found = true;
-					new_owner_index = i;
-					break;
-				}
-			}
-			if (!owner_found) {
-				cout << "New owner's account number not found. Transfer denied." << endl;
-				return 1;
-			}
-		}
-		if (pet_found && owner_found) {
-
-			if (!can_transfer_pet(pet_id)) {
-				cout << "This pet is PawLocked. Transfer denied." << endl;
-				return 1;
-			}
-
-			if (new_owner_account == users[current_user].account_number) {
-				cout << "Cannot transfer a pet to yourself." << endl;
-				return 1;
-			}
-
-			MATCH_PROFILE profile = read_adopter_profile();
-
-			int score = calculate_pawmatch(pets[pet_index], profile);
-
-			if (score < 0) {
-				cout << "Invalid PawMatch profile." << endl;
-				return 1;
-			}
-
-			cout << "PawMatch: " << score << "/100 - "
-				<< pawmatch_result(score) << endl;
-
-			unsigned long int next_id =
-				last_transactions->transaction_id + 1;
-
-			*last_transactions = TRANSACTION{};
-
-			last_transactions->transaction_id = next_id;
-			last_transactions->sender_address =
-				users[current_user].account_number;
-			last_transactions->receiver_address = new_owner_account;
-			last_transactions->pet_id = pet_id;
-			last_transactions->match_score = score;
-			last_transactions->adopter_profile = profile;
-
-			get_time();
-
-			last_transactions->timestamp = {
-				seconds, minute, hour, day, month, year
-			};
-
-			if (score < 65) {
-				BLOCK* b = new BLOCK();
-
-				b->block_type = PAWMATCH_REVIEW_BLOCK;
-				b->change_in_pets = pets[pet_index];
-				b->transactions[0] = *last_transactions;
-				b->transaction_count = 1;
-
-				b->additional_notes =
-					"Adoption assessment requires review. No transfer.";
-
-				append_block_to_chain(b);
-
-				cout << "Adoption recorded for additional review." << endl;
-				cout << "Ownership remains unchanged." << endl;
-
-				return 0;
-			}
-			pets[pet_index].owner_account = new_owner_account;
-
-			add_block(3);
-
-			cout << "Ownership transferred to account "
-				<< new_owner_account << "." << endl;
-		}
-		if (!pet_found) {
-			cout << "Pet ID not found." << endl;
-			return 1;
-		}
-		return 0;
+		return submit_adoption_transaction() ? 0 : 1;
 	}
 
 	if (transaction_type == 3) {
@@ -1279,16 +1189,8 @@ string compute_merkle_root(const BLOCK& b) {
 		return paw_hash("");
 	string level[10];
 	int n = b.transaction_count;
-	for (int i = 0; i < n; i++) {
-		const TRANSACTION& t = b.transactions[i];
-
-		level[i] = paw_hash(
-			to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
-			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
-			to_string(t.fee) + "," + to_string(t.pet_id) + "," +
-			to_string(t.match_score) + "," + profile_to_string(t.adopter_profile)
-		);
-	}
+	for (int i = 0; i < n; i++)
+		level[i] = paw_hash(tx_to_string(b.transactions[i]));
 	while (n > 1) {
 		if (n % 2 == 1) {
 			level[n] = level[n - 1];
@@ -1632,3 +1534,7 @@ bool verify_pawmatch_record(const BLOCK& b) {
 	return score >= 65 &&
 		p.owner_account == t.receiver_address;
 }
+// ---- team modules ----
+#include "Header files/crypto_ledger.h"       // Rameen Arjmand
+#include "Header files/mempool_mining.h"      // Shaheer Ahmad
+#include "Header files/persistence_stats.h"   // Hania Nauman
