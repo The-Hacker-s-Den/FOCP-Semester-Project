@@ -1,5 +1,8 @@
 #include<iostream>
 #include<ctime>
+#include"Header Files/mempool_mining.h"
+#include"Header Files/crypto_ledger.h"
+#include"Header Files/persistence_stats.h"
 #include<chrono>
 #include<string>
 #include<cstdlib>
