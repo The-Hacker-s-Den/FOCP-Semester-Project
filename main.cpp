@@ -6,6 +6,8 @@
 #include<windows.h>
 #include<sstream>
 #include<iomanip>
+#include<limits>
+#include<algorithm>
 using namespace std;
 
 int main_menu();
@@ -116,6 +118,8 @@ int current_user = -1;   // -1 means nobody is logged in
 unsigned long long total_attempts = 0;
 int blocks_mined = 0;
 double total_mining_ms = 0;
+const int PAWLOCK_REPORT_BLOCK = 90;
+const int PAWLOCK_UNLOCK_BLOCK = 91;
 
 
 BLOCKCHAIN the_block_chain;
@@ -164,6 +168,13 @@ void free_all_memory();
 void avalanche_demo();
 bool meets_difficulty(const string& h, int difficulty);
 void mine_block(BLOCK* b);
+void pawlock_menu();
+int find_pet_index(int pet_id);
+bool can_transfer_pet(int pet_id);
+bool update_pawlock(int pet_id, bool flag, const string& reason);
+void append_block_to_chain(BLOCK* b);
+bool verify_pawlock_event(const BLOCK& b);
+
 
 
 int main() {
@@ -216,6 +227,11 @@ int main() {
 		}
 		else if (main_menu_choice == 8) {
 			cout << "Exiting the program." << endl;
+		}
+		else if (main_menu_choice == 9) {
+			cout << "Pawlock selected." << endl;
+			pawlock_menu();
+			system("pause");
 		}
 		else {
 			cout << "Invalid choice. Please try again." << endl;
@@ -276,6 +292,7 @@ int main_menu() {
 	cout << "6. View Pets" << endl;
 	cout << "7. Tamper Demo" << endl;
 	cout << "8. Exit" << endl;
+	cout << "9. PawLock" << endl;
 	cout << "Please select an option: ";
 	return read_int();
 }
@@ -391,11 +408,26 @@ string block_to_string(const BLOCK& b) {
 		s += "|A," + to_string(a.account_number) + "," + a.owner_name + "," + a.role + "," +
 			to_string(a.public_key) + "," + to_string(a.balance);
 	}
-	else if (b.block_type == 4) {
+	else if (b.block_type == 4 ||
+		b.block_type == PAWLOCK_REPORT_BLOCK ||
+		b.block_type == PAWLOCK_UNLOCK_BLOCK) {
+
 		const PET& p = b.change_in_pets;
-		s += "|P," + to_string(p.pet_id) + "," + p.name + "," + p.species + "," +
-			to_string(p.owner_account) + "," + to_string(p.flagged) + "," +
-			to_string(p.activity_level) + "," + p.additional_notes;
+
+		s += "|P," + to_string(p.pet_id) + "," +
+			p.name + "," + p.species + "," +
+			to_string(p.owner_account) + "," +
+			to_string(p.flagged) + "," +
+			to_string(p.activity_level) + "," +
+			p.additional_notes;
+
+		if (b.block_type == PAWLOCK_REPORT_BLOCK ||
+			b.block_type == PAWLOCK_UNLOCK_BLOCK) {
+
+			s += "|Actor," +
+				to_string(b.change_in_accounts.account_number) +
+				"," + b.change_in_accounts.role;
+		}
 	}
 
 	for (int i = 0; i < b.transaction_count; i++) {
@@ -409,7 +441,6 @@ string block_to_string(const BLOCK& b) {
 	return s;
 }
 void add_block(int menu_choice) {
-	BLOCK* last = the_block_chain.tail_last_block;
 	BLOCK* b = new BLOCK();
 
 	if (menu_choice == 1) {
@@ -423,7 +454,7 @@ void add_block(int menu_choice) {
 		b->additional_notes = pets[pet_count - 1].additional_notes;
 		b->block_type = 4;
 	}
-
+	
 	else if (main_menu_choice == 3) {
 		b->block_type = 3 * 10;
 		if (transaction_type == 4) {
@@ -455,6 +486,10 @@ void add_block(int menu_choice) {
 				" by account " + to_string(last_transactions->sender_address) + ".";
 		}
 	}
+	append_block_to_chain(b);
+}
+void append_block_to_chain(BLOCK* b) {
+	BLOCK* last = the_block_chain.tail_last_block;
 
 	b->index = last->index + 1;
 	b->block_id = last->block_id + 1;
@@ -463,8 +498,13 @@ void add_block(int menu_choice) {
 	b->next_block = nullptr;
 
 	get_time();
-	b->timestamp = { seconds, minute, hour, day, month, year };
-	b->merkle_root = compute_merkle_root(*b);   // must be set before hashing
+
+	b->timestamp = {
+		seconds, minute, hour, day, month, year
+	};
+
+	b->merkle_root = compute_merkle_root(*b);
+
 	mine_block(b);
 
 	last->next_block = b;
@@ -1202,4 +1242,152 @@ void mine_block(BLOCK* b) {
 	blocks_mined++;
 	total_mining_ms += ms;
 	cout << "Block mined! Nonce: " << b->nonce << " | Attempts: " << attempts << " | Time: " << ms << " ms" << endl;
+}
+int find_pet_index(int pet_id) {
+	for (int i = 0; i < pet_count; i++) {
+		if (pets[i].pet_id == pet_id)
+			return i;
+	}
+
+	return -1;
+}
+
+bool can_transfer_pet(int pet_id) {
+	int i = find_pet_index(pet_id);
+
+	return i != -1 && !pets[i].flagged;
+}
+
+bool pawlock_reason_valid(const string& reason) {
+	return reason.find_first_not_of(" \t\r\n")
+		!= string::npos;
+}
+
+bool pawlock_actor_allowed(const PET& p,
+	const ACCOUNT& actor,
+	bool flag) {
+	if (flag) {
+		return actor.role == "Manager" ||
+			actor.account_number == p.owner_account;
+	}
+
+	return actor.role == "Vet" ||
+		actor.role == "Officer";
+}
+
+bool update_pawlock(int pet_id, bool flag,
+	const string& reason) {
+
+	if (current_user < 0 || current_user >= user_count) {
+		cout << "Please log in first." << endl;
+		return false;
+	}
+
+	int i = find_pet_index(pet_id);
+
+	if (i == -1) {
+		cout << "Pet ID not found." << endl;
+		return false;
+	}
+
+	PET& p = pets[i];
+	const ACCOUNT& actor = users[current_user];
+
+	if (!pawlock_actor_allowed(p, actor, flag)) {
+		cout << (flag
+			? "Only the owner or manager can report this pet."
+			: "Only the veterinarian or welfare officer can unlock a pet.")
+			<< endl;
+
+		return false;
+	}
+
+	if (p.flagged == flag) {
+		cout << (flag
+			? "Pet is already flagged."
+			: "Pet is not flagged.") << endl;
+
+		return false;
+	}
+
+	if (!pawlock_reason_valid(reason)) {
+		cout << "A reason is required." << endl;
+		return false;
+	}
+
+	if (!verify_chain()) {
+		cout << "Cannot update an invalid blockchain." << endl;
+		return false;
+	}
+
+	BLOCK* b = new BLOCK();
+
+	b->block_type = flag
+		? PAWLOCK_REPORT_BLOCK
+		: PAWLOCK_UNLOCK_BLOCK;
+
+	b->change_in_pets = p;
+	b->change_in_pets.flagged = flag;
+	b->additional_notes = reason;
+
+	b->change_in_accounts.account_number =
+		actor.account_number;
+
+	b->change_in_accounts.role = actor.role;
+
+	append_block_to_chain(b);
+
+	p.flagged = flag;
+
+	cout << "Pet " << pet_id
+		<< (flag ? " is FLAGGED."
+			: " is UNLOCKED.")
+		<< endl;
+
+	return true;
+}
+
+void pawlock_menu() {
+	cout << "\n--- PawLock ---" << endl;
+
+	if (current_user < 0 || current_user >= user_count) {
+		cout << "Please log in first." << endl;
+		return;
+	}
+
+	if (pet_count == 0) {
+		cout << "No pets registered." << endl;
+		return;
+	}
+
+	view_pets();
+
+	cout << "1. Report lost or stolen pet" << endl;
+	cout << "2. Unlock after verification" << endl;
+	cout << "0. Back" << endl;
+	cout << "Choice: ";
+
+	int action = read_int();
+
+	if (action == 0)
+		return;
+
+	if (action != 1 && action != 2) {
+		cout << "Invalid option." << endl;
+		return;
+	}
+
+	cout << "Pet ID: ";
+	int pet_id = read_int();
+
+	cout << (action == 1
+		? "Reason for report: "
+		: "Recovery / verification details: ");
+
+	cin.ignore();
+
+	string reason;
+	getline(cin, reason);
+
+	update_pawlock(pet_id, action == 1, reason);
 }
