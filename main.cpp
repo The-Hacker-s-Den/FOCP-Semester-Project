@@ -357,12 +357,25 @@ string paw_hash(string data) {
 	return ss.str();
 }
 string block_to_string(const BLOCK& b) {
-	string s = to_string(b.index) + "|" + to_string(b.block_id) + "|" +
+	string s = to_string(b.block_type) + "|" + to_string(b.index) + "|" + to_string(b.block_id) + "|" +
 		b.previous_hash + "|" + b.additional_notes + "|" + to_string(b.timestamp.day) +
 		"/" + to_string(b.timestamp.month) + "/" + to_string(b.timestamp.year) + " " +
 		to_string(b.timestamp.hour) + ":" + to_string(b.timestamp.minute) + ":" +
 		to_string(b.timestamp.seconds) + "|" + to_string(b.nonce);
-	for (int i = 0;i < b.transaction_count;i++) {
+
+	if (b.block_type == 1) {
+		const ACCOUNT& a = b.change_in_accounts;
+		s += "|A," + to_string(a.account_number) + "," + a.owner_name + "," + a.role + "," +
+			to_string(a.public_key) + "," + to_string(a.balance);
+	}
+	else if (b.block_type == 4) {
+		const PET& p = b.change_in_pets;
+		s += "|P," + to_string(p.pet_id) + "," + p.name + "," + p.species + "," +
+			to_string(p.owner_account) + "," + to_string(p.flagged) + "," +
+			to_string(p.activity_level) + "," + p.additional_notes;
+	}
+
+	for (int i = 0; i < b.transaction_count; i++) {
 		const TRANSACTION& t = b.transactions[i];
 		s += "|" + to_string(t.transaction_id) + "," + to_string(t.sender_address) + "," +
 			to_string(t.receiver_address) + "," + to_string(t.amount) + "," +
