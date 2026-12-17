@@ -22,6 +22,11 @@ void register_user();
 int login();
 void register_pet();
 void view_pets();
+const int welcome_image_height = 35, welcome_image_width = 70;
+int welcome_image[welcome_image_height][welcome_image_width][3];
+int initialize_welcome_image();
+int display_welcome_image();
+
 
 bool first_run = true;
 unsigned int number_of_users = 0;
@@ -231,6 +236,7 @@ int get_time() {
 }
 
 int welcome() {
+	display_welcome_image();
 	cout << R"(
 
  ____     ___    __        __   ____   _               _         
@@ -594,5 +600,20 @@ int fullscreen() {
 	keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);   // Release Alt
 
 	return 0;
+
+}
+int initialize_welcome_image() {
+
+}
+int display_welcome_image() {
+	for (int i = 0; i < welcome_image_height; i++) {
+		for (int j = 0; j < welcome_image_width; j++) {
+			int r = welcome_image[i][j][0];
+			int g = welcome_image[i][j][1];
+			int b = welcome_image[i][j][2];
+			cout << "\033[48;2;" << r << ";" << g << ";" << b << "m  \033[0m";
+		}
+		cout << endl;
+	}
 
 }
