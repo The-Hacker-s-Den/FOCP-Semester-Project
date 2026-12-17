@@ -1,8 +1,5 @@
 #include<iostream>
 #include<ctime>
-#include"Header Files/mempool_mining.h"
-#include"Header Files/crypto_ledger.h"
-#include"Header Files/persistence_stats.h"
 #include<chrono>
 #include<string>
 #include<cstdlib>
@@ -554,8 +551,7 @@ void add_block(int menu_choice) {
 		b->block_type = 3 * 10;
 		if (transaction_type == 4) {
 			b->block_type += 4;
-			b->change_in_accounts.password = users[current_user].password;
-			b->additional_notes = "Password changed for account number " + to_string(users[current_user].account_number) + "\nNew Password:   " + users[current_user].password;
+			b->additional_notes = "Password changed for account number " + to_string(users[current_user].account_number);
 		}
 		if (transaction_type == 1) {
 			b->block_type += 1;
@@ -715,9 +711,7 @@ void view_blockchain() {
 				<< ". Fee: " << cur->transactions[0].fee << " PAW Coins." << endl;
 		}
 		else if (cur->block_type == 3 * 10 + 4) {
-			cout << "Password changed for account number "
-				<< cur->change_in_accounts.account_number
-				<< ". New Password Hash: " << cur->change_in_accounts.password << endl;
+			cout << "Password changed for an account (details are not stored on the chain)." << endl;
 		}
 		if (cur->block_type == 32 ||
 			cur->block_type == PAWMATCH_REVIEW_BLOCK) {
@@ -730,6 +724,7 @@ void view_blockchain() {
 				<< pawmatch_result(cur->transactions[0].match_score)
 				<< endl;
 		}
+		print_special_block_info(cur);
 		cur = cur->next_block;
 	}
 	cout << endl;
@@ -1183,6 +1178,9 @@ void free_all_memory() {
 	pets = nullptr;
 	pet_count = 0;
 	pet_capacity = 0;
+
+	delete last_transactions;     last_transactions = nullptr;
+	delete last_pet_info_change;  last_pet_info_change = nullptr;
 }
 // Merkle root: hash each transaction, then hash the results in pairs until one is left.
 // Odd rule: if a level has an odd number of hashes, the last one is duplicated.
@@ -1537,7 +1535,6 @@ bool verify_pawmatch_record(const BLOCK& b) {
 	return score >= 65 &&
 		p.owner_account == t.receiver_address;
 }
-// ---- team modules ----
-#include "Header files/crypto_ledger.h"       // Rameen Arjmand
-#include "Header files/mempool_mining.h"      // Shaheer Ahmad
-#include "Header files/persistence_stats.h"   // Hania Nauman
+#include"Header Files/mempool_mining.h"
+#include"Header Files/crypto_ledger.h"
+#include"Header Files/persistence_stats.h"
