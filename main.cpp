@@ -123,8 +123,8 @@ const int PAWLOCK_UNLOCK_BLOCK = 91;
 
 
 BLOCKCHAIN the_block_chain;
-TRANSACTION* last_transactions = new TRANSACTION;
-PET* last_pet_info_change = new PET;
+TRANSACTION* last_transactions = new TRANSACTION();
+PET* last_pet_info_change = new PET();
 
 ACCOUNT* users = nullptr;
 int user_count = 0;
@@ -408,9 +408,8 @@ string block_to_string(const BLOCK& b) {
 		s += "|A," + to_string(a.account_number) + "," + a.owner_name + "," + a.role + "," +
 			to_string(a.public_key) + "," + to_string(a.balance);
 	}
-	else if (b.block_type == 4 ||
-		b.block_type == PAWLOCK_REPORT_BLOCK ||
-		b.block_type == PAWLOCK_UNLOCK_BLOCK) {
+	else if (b.block_type == 4 || b.block_type == 32 || b.block_type == 33 ||
+		b.block_type == PAWLOCK_REPORT_BLOCK || b.block_type == PAWLOCK_UNLOCK_BLOCK) {
 
 		const PET& p = b.change_in_pets;
 
@@ -472,6 +471,7 @@ void add_block(int menu_choice) {
 		}
 		if (transaction_type == 2) {
 			b->block_type += 2;
+			b->change_in_pets = pets[find_pet_index(last_transactions->pet_id)];
 			b->transactions[0] = *last_transactions; // Store the last transaction in the block
 			b->transaction_count = 1;
 			b->additional_notes = "Pet ownership transferred for pet ID " + to_string(last_transactions->pet_id) +
@@ -480,10 +480,14 @@ void add_block(int menu_choice) {
 		}
 		if (transaction_type == 3) {
 			b->block_type += 3;
-			b->transactions[0] = *last_transactions; // Store the last transaction in the block
-			b->transaction_count = 1;
-			b->additional_notes = "Pet details changed for pet ID " + to_string(last_transactions->pet_id) +
-				" by account " + to_string(last_transactions->sender_address) + ".";
+			b->change_in_pets = *last_pet_info_change;
+			b->transaction_count = 0;
+
+			b->additional_notes =
+				"Pet details changed for pet ID " +
+				to_string(b->change_in_pets.pet_id) +
+				" by account " +
+				to_string(users[current_user].account_number);
 		}
 	}
 	append_block_to_chain(b);
@@ -536,6 +540,15 @@ bool verify_chain() {
 		if (prev != nullptr && cur->previous_hash != prev->hash) {
 			cout << "Block " << cur->index << " is not linked to block " << prev->index << "!" << endl << endl;
 			valid = false;
+		}
+		if ((cur->block_type == PAWLOCK_REPORT_BLOCK ||
+			cur->block_type == PAWLOCK_UNLOCK_BLOCK) &&
+			!verify_pawlock_event(*cur)) {
+
+			cout << "Block " << cur->index
+				<< ": Invalid PawLock event!" << endl;
+
+			return false;
 		}
 		prev = cur;
 		cur = cur->next_block;
@@ -887,6 +900,10 @@ int make_transaction() {
 			}
 		}
 		if (pet_found && owner_found) {
+			if (!can_transfer_pet(pet_id)) {
+				cout << "This pet is PawLocked. Transfer denied." << endl;
+				return 1;
+			}
 			pets[pet_index].owner_account = new_owner_account; // Transfer ownership
 
 			// Update the last transaction for pet transfer
@@ -943,7 +960,6 @@ int make_transaction() {
 				cout << "2. Species" << endl;
 				cout << "3. Activity Level" << endl;
 				cout << "4. Additional Notes" << endl;
-				cout << "5. Flagged Status" << endl;
 				cout << "0. Exit" << endl;
 				cin >> pet_details_to_change;
 				if (pet_details_to_change == 1) {
@@ -965,15 +981,6 @@ int make_transaction() {
 				else if (pet_details_to_change == 4) {
 					cout << "Enter new additional notes: ";
 					getline(cin >> ws, pets[pet_index].additional_notes);
-				}
-				else if (pet_details_to_change == 5) {
-					cout << "Enter flagged status (0 for No, 1 for Yes): ";
-					int flagged_input = read_int();
-					while (flagged_input != 0 && flagged_input != 1) {
-						cout << "Enter 0 or 1: ";
-						flagged_input = read_int();
-					}
-					pets[pet_index].flagged = (flagged_input == 1);
 				}
 				else if (pet_details_to_change != 0) {
 					cout << "Invalid choice. Please try again." << endl;
@@ -1251,21 +1258,15 @@ int find_pet_index(int pet_id) {
 
 	return -1;
 }
-
 bool can_transfer_pet(int pet_id) {
 	int i = find_pet_index(pet_id);
-
 	return i != -1 && !pets[i].flagged;
 }
-
 bool pawlock_reason_valid(const string& reason) {
-	return reason.find_first_not_of(" \t\r\n")
+return reason.find_first_not_of(" \t\r\n")
 		!= string::npos;
 }
-
-bool pawlock_actor_allowed(const PET& p,
-	const ACCOUNT& actor,
-	bool flag) {
+bool pawlock_actor_allowed(const PET& p, const ACCOUNT& actor, bool flag) {
 	if (flag) {
 		return actor.role == "Manager" ||
 			actor.account_number == p.owner_account;
@@ -1274,9 +1275,7 @@ bool pawlock_actor_allowed(const PET& p,
 	return actor.role == "Vet" ||
 		actor.role == "Officer";
 }
-
-bool update_pawlock(int pet_id, bool flag,
-	const string& reason) {
+bool update_pawlock(int pet_id, bool flag,const string& reason) {
 
 	if (current_user < 0 || current_user >= user_count) {
 		cout << "Please log in first." << endl;
@@ -1346,7 +1345,6 @@ bool update_pawlock(int pet_id, bool flag,
 
 	return true;
 }
-
 void pawlock_menu() {
 	cout << "\n--- PawLock ---" << endl;
 
@@ -1390,4 +1388,53 @@ void pawlock_menu() {
 	getline(cin, reason);
 
 	update_pawlock(pet_id, action == 1, reason);
+}
+bool verify_pawlock_event(const BLOCK& b) {
+	const PET& after = b.change_in_pets;
+
+	bool flag = b.block_type == PAWLOCK_REPORT_BLOCK;
+
+	const PET* before = nullptr;
+
+	for (const BLOCK* cur =
+		the_block_chain.head_genesis_block;
+		cur && cur != &b;
+		cur = cur->next_block) {
+		if ((cur->block_type == 4 ||
+			cur->block_type == 32 ||
+			cur->block_type == 33 ||
+			cur->block_type == PAWLOCK_REPORT_BLOCK ||
+			cur->block_type == PAWLOCK_UNLOCK_BLOCK) &&
+			cur->change_in_pets.pet_id == after.pet_id) {
+
+			before = &cur->change_in_pets;
+		}
+	}
+
+	if (!before ||
+		!pawlock_reason_valid(b.additional_notes))
+		return false;
+
+	if (before->flagged == flag ||
+		after.flagged != flag)
+		return false;
+
+	if (before->owner_account != after.owner_account ||
+		before->name != after.name ||
+		before->species != after.species ||
+		before->activity_level != after.activity_level ||
+		before->additional_notes != after.additional_notes)
+		return false;
+
+	for (int i = 0; i < user_count; i++) {
+		if (users[i].account_number ==
+			b.change_in_accounts.account_number) {
+
+			return users[i].role ==
+				b.change_in_accounts.role &&
+				pawlock_actor_allowed(*before, users[i], flag);
+		}
+	}
+
+	return false;
 }
