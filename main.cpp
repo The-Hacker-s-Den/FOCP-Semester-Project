@@ -1,8 +1,5 @@
 #include<iostream>
 #include<ctime>
-#include"Header Files/mempool_mining.h"
-#include"Header Files/crypto_ledger.h"
-#include"Header Files/persistence_stats.h"
 #include<chrono>
 #include<string>
 #include<cstdlib>
@@ -1538,5 +1535,6 @@ bool verify_pawmatch_record(const BLOCK& b) {
 	return score >= 65 &&
 		p.owner_account == t.receiver_address;
 }
-// ---- team modules ----
-#include "Header files/crypto_ledger.h"       // Rameen Arjmand
+#include"Header Files/mempool_mining.h"
+#include"Header Files/crypto_ledger.h"
+#include"Header Files/persistence_stats.h"
