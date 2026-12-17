@@ -680,6 +680,23 @@ int initialize_welcome_image() {
 	paint(41, 24, 'm'); paint(49, 24, 'm');
 	box(43, 25, 5, 1, 'k');
 
+	// A friendly shop dog sits on the left side of the storefront.
+	box(7, 25, 5, 3, 'h');
+	box(8, 22, 4, 3, 'h');
+	paint(7, 23, 'h'); paint(8, 21, 'h'); paint(11, 21, 'h'); paint(12, 23, 'h');
+	paint(9, 23, 'n'); paint(11, 23, 'n'); paint(10, 24, 'n');
+	box(8, 25, 3, 1, 'p');
+	paint(12, 25, 'h'); paint(13, 24, 'h');
+	paint(8, 28, 'h'); paint(11, 28, 'h');
+
+	// A curious cat sits on the right, with pointed ears and a curled tail.
+	box(58, 25, 5, 3, 'a');
+	box(59, 22, 5, 4, 'a');
+	paint(58, 22, 'a'); paint(59, 21, 'a'); paint(63, 21, 'a'); paint(64, 22, 'a');
+	paint(60, 23, 'n'); paint(63, 23, 'n'); paint(61, 24, 'm'); paint(62, 24, 'm');
+	paint(58, 24, 'm'); paint(57, 23, 'm'); paint(63, 26, 'm'); paint(64, 25, 'm');
+	paint(59, 28, 'a'); paint(62, 28, 'a');
+
 	// Little paw prints on the path.
 	for (int x = 25; x <= 43; x += 6) {
 		paint(x, 32, 'o'); paint(x - 1, 31, 'o'); paint(x + 1, 31, 'o');
