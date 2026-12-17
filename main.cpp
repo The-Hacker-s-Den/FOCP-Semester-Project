@@ -120,6 +120,7 @@ double total_mining_ms = 0;
 
 BLOCKCHAIN the_block_chain;
 TRANSACTION* last_transactions = new TRANSACTION;
+PET* last_pet_info_change = new PET;
 
 ACCOUNT* users = nullptr;
 int user_count = 0;
@@ -437,6 +438,14 @@ void add_block(int menu_choice) {
 			b->additional_notes = "Transaction: " + to_string(last_transactions->amount) + " PAW Coins sent from account " +
 				to_string(last_transactions->sender_address) + " to account " + to_string(last_transactions->receiver_address) +
 				". Fee: " + to_string(last_transactions->fee) + " PAW Coins.";
+		}
+		if (transaction_type == 2) {
+			b->block_type += 2;
+			b->transactions[0] = *last_transactions; // Store the last transaction in the block
+			b->transaction_count = 1;
+			b->additional_notes = "Pet ownership transferred for pet ID " + to_string(last_transactions->pet_id) +
+				" from account " + to_string(last_transactions->sender_address) + " to account " +
+				to_string(last_transactions->receiver_address) + ". Fee: " + to_string(last_transactions->fee) + " PAW Coins.";
 		}
 	}
 
@@ -778,6 +787,62 @@ int make_transaction() {
 		cout << "Transaction created with ID: " << trans.transaction_id << endl;
 		add_block(main_menu_choice); // Add the transaction to the blockchain
 		*/
+		return 0;
+	}
+
+	if (transaction_type == 2) {
+		int pet_id, pet_index, new_owner_index;
+		unsigned long int new_owner_account;
+		cout << "Enter the pet ID to transfer ownership: ";
+		cin >> pet_id;
+		cout << "Enter the new owner's account number: ";
+		cin >> new_owner_account;
+		bool pet_found = false, owner_found = false;
+		for (int i = 0; i < pet_count; i++) {
+			if (pets[i].pet_id == pet_id) {
+				pet_found = true;
+				pet_index = i;
+				if (pets[i].owner_account != users[current_user].account_number) {
+					cout << "You do not own this pet. Transfer denied." << endl;
+					return 1;
+				}
+
+			}
+		}
+		if (!pet_found) {
+			cout << "Pet ID not found." << endl;
+			return 1;
+		}
+		else if (pet_found) {
+			for (int i = 0; i < user_count; i++) {
+				if (users[i].account_number == new_owner_account) {
+					owner_found = true;
+					new_owner_index = i;
+					break;
+				}
+			}
+			if (!owner_found) {
+				cout << "New owner's account number not found. Transfer denied." << endl;
+				return 1;
+			}
+		}
+		if (pet_found && owner_found) {
+			pets[pet_index].owner_account = new_owner_account; // Transfer ownership
+
+			// Update the last transaction for pet transfer
+			last_transactions->transaction_id++;// Increment transaction ID
+			last_transactions->receiver_address = new_owner_account;
+			last_transactions->amount = 0; // No coins involved in pet transfer
+			last_transactions->fee = 0; // No fee for pet transfer
+			last_transactions->sender_address = users[current_user].account_number;
+			last_transactions->pet_id = pet_id;
+			add_block(main_menu_choice); // Add the pet transfer to the blockchain
+			cout << "Ownership of pet ID " << pet_id << " transferred to account " << new_owner_account << "." << endl;
+		}
+		if (!pet_found) {
+			cout << "Pet ID not found." << endl;
+			return 1;
+		}
 		return 0;
 	}
 }
