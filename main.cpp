@@ -119,6 +119,7 @@ double total_mining_ms = 0;
 
 
 BLOCKCHAIN the_block_chain;
+TRANSACTION* last_transactions = new TRANSACTION;
 
 ACCOUNT* users = nullptr;
 int user_count = 0;
@@ -427,7 +428,15 @@ void add_block(int menu_choice) {
 		if (transaction_type == 4) {
 			b->block_type += 4;
 			b->change_in_accounts.password = users[current_user].password;
-			b->additional_notes = "Password changed for account number " + to_string(users[current_user].account_number) + "\nNew Password: " + users[current_user].password;
+			b->additional_notes = "Password changed for account number " + to_string(users[current_user].account_number) + "\nNew Password:   " + users[current_user].password;
+		}
+		if (transaction_type == 1) {
+			b->block_type += 1;
+			b->transactions[0] = *last_transactions; // Store the last transaction in the block
+			b->transaction_count = 1;
+			b->additional_notes = "Transaction: " + to_string(last_transactions->amount) + " PAW Coins sent from account " +
+				to_string(last_transactions->sender_address) + " to account " + to_string(last_transactions->receiver_address) +
+				". Fee: " + to_string(last_transactions->fee) + " PAW Coins.";
 		}
 	}
 
@@ -706,31 +715,71 @@ int make_transaction() {
 
 		add_block(main_menu_choice); // Add the password change to the blockchain
 
-
-
 		return 0;
 	}
-	/*
 
-	TRANSACTION trans = TRANSACTION();
-	trans.transaction_id = transaction_count + 1;
-	cout << "Enter receiver's account number: ";
-	trans.receiver_address = read_int();
-	cout << "Enter amount to send: ";
-	trans.amount = read_int();
-	cout << "Enter transaction fee: ";
-	trans.fee = read_int();
-	cout << "Enter pet ID (if applicable, else enter 0): ";
-	trans.pet_id = read_int();
-	trans.sender_address = users[current_user].account_number;
-	trans.match_score = 0; // Placeholder for match score calculation
-	trans.approval_count = 0; // Placeholder for approval count
-	appendd(transactions, transaction_count, transaction_capacity, trans);
-	transaction_count++;
-	cout << "Transaction created with ID: " << trans.transaction_id << endl;
-	add_block(main_menu_choice); // Add the transaction to the blockchain
-	*/
-	return 0;
+	if (transaction_type == 1) {
+		unsigned long int receiver_account;
+		float amount = 0.0, fee = 0.0;
+		cout << "Enter receiver's account number: ";
+		cin >> receiver_account;
+		cout << "Enter amount to send: ";
+		cin >> amount;
+		if (amount <= 0 || fee < 0) {
+			cout << "Amount must be positive." << endl;
+			return 1;
+		}
+		fee = 0.01 * amount; // 1% fee
+		if (users[current_user].balance < amount + fee) {
+			cout << "Insufficient balance for this transaction." << endl;
+			return 1;
+		}
+		bool receiver_found = false;
+		for (int i = 0; i < user_count; i++) {
+			if (users[i].account_number == receiver_account) {
+				users[i].balance += amount; // Add to receiver's balance
+				users[current_user].balance -= (amount + fee); // Deduct from sender's balance
+				receiver_found = true;
+
+				// Update the last transaction
+				last_transactions->transaction_id++;// Increment transaction ID
+				last_transactions->receiver_address = receiver_account;
+				last_transactions->amount = amount;
+				last_transactions->fee = fee;
+				last_transactions->sender_address = users[current_user].account_number;
+				add_block(main_menu_choice); // Add the transaction to the blockchain
+				cout << "Transaction successful. Sent " << amount << " PAW Coins to account " << receiver_account << ". Fee: " << fee << " PAW Coins." << endl;
+				break;
+			}
+		}
+		if (!receiver_found) {
+			cout << "Receiver account not found." << endl;
+			return 1;
+		}
+
+
+		/*
+
+		TRANSACTION trans = TRANSACTION();
+		trans.transaction_id = transaction_count + 1;
+		cout << "Enter receiver's account number: ";
+		trans.receiver_address = read_int();
+		cout << "Enter amount to send: ";
+		trans.amount = read_int();
+		cout << "Enter transaction fee: ";
+		trans.fee = read_int();
+		cout << "Enter pet ID (if applicable, else enter 0): ";
+		trans.pet_id = read_int();
+		trans.sender_address = users[current_user].account_number;
+		trans.match_score = 0; // Placeholder for match score calculation
+		trans.approval_count = 0; // Placeholder for approval count
+		appendd(transactions, transaction_count, transaction_capacity, trans);
+		transaction_count++;
+		cout << "Transaction created with ID: " << trans.transaction_id << endl;
+		add_block(main_menu_choice); // Add the transaction to the blockchain
+		*/
+		return 0;
+	}
 }
 
 int fullscreen() {
