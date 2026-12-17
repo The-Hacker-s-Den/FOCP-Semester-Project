@@ -232,6 +232,7 @@ void print_special_block_info(const BLOCK* b);
 int main() {
 	fullscreen();
 	system("cls");
+	initialize_welcome_image();
 
 	if (first_run == true) {
 		welcome();
@@ -345,7 +346,6 @@ int get_time() {
 }
 
 int welcome() {
-	initialize_welcome_image();
 	display_welcome_image();
 	cout << R"(
 
