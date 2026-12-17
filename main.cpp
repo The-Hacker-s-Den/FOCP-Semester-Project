@@ -526,6 +526,16 @@ int login() {
 	return -1;
 }
 void register_pet() {
+
+	cout << R"(		
+					
+		  __      _
+		o'')}____//
+		 `_/      )
+		 (_(_/-(_/
+
+)";
+
 	if (current_user == -1) {
 		cout << "Please log in first." << endl;
 		return;
