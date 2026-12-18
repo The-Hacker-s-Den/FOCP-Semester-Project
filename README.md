@@ -50,6 +50,6 @@ Expected result: The blockchain is valid before tampering. After changing a bloc
 
 | **Member** | **Contribution** |
 | --- | --- |
-|Shaheer|Planned the Blockchain structure and also wrote the code for the following functions: 'appendd()', 'main_menu()', 'display_pets()', 'register_pet()', 'welcome()', 'initialize_blockchain()', 'add_block()', 'display_welcome_image()', 'avalanche_demo()', 'meets_difficulty()', 'tamper_block()', ' make_transaction()', 'mine_block()'|
-|Rameen Arjmand|Got the idea of PawChain and wrote the code for the following functions: 'register_user()', 'is_chain_valid()', 'display_blockchain()', 'verify_blockchain()', 'free_all_memory()', 'create_account()', 'pawhash()', 'block_to_string()', 'initialize_accounts()'|
-|Hania Nauman|Created the function for 'Login()', 'register_pet()', 'display_pets()', 'register_user()', 'view_pets()', 'read_int()', 'find_pet_index()'|
+|Shaheer|Planned the Blockchain structure and also wrote the code for the following functions: `appendd()`, `main_menu()`, `display_pets()`, `register_pet()`, `welcome()`, `initialize_blockchain()`, `add_block()`, `display_welcome_image()`, `avalanche_demo()`, `meets_difficulty()`, `tamper_block()`, ` make_transaction()`, `mine_block()`|
+|Rameen Arjmand|Got the idea of PawChain and wrote the code for the following functions: `register_user()`, `is_chain_valid()`, `display_blockchain()`, `verify_blockchain()`, `free_all_memory()`, `create_account()`, `pawhash()`, `block_to_string()`, `initialize_accounts()`|
+|Hania Nauman|Created the function for `Login()`, `register_pet()`, `display_pets()`, `register_user()`, `view_pets()`, `read_int()`, `find_pet_index()`|
