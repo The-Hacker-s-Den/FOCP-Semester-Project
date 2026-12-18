@@ -281,6 +281,7 @@ int main() {
 			cout << "Exiting the program." << endl << endl;
 			statistics_report();          // session summary
 			system("pause");
+			free_all_memory();
 		}
 		else if (main_menu_choice == 9) {
 			cout << "Pawlock selected." << endl;
@@ -1535,6 +1536,9 @@ bool verify_pawmatch_record(const BLOCK& b) {
 	return score >= 65 &&
 		p.owner_account == t.receiver_address;
 }
+
+
+
 #include"Header Files/mempool_mining.h"
 #include"Header Files/crypto_ledger.h"
 #include"Header Files/persistence_stats.h"
