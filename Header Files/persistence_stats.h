@@ -1,19 +1,5 @@
 #pragma once
-// ============================================================================
-// persistence_stats.h  
-// 1. Save / load the COMPLETE state (chain, wallets, pets, mempool) to a human-readable text file.
-// 2. Load-time verification (chain verifier + "pet list matches the chain" check).
-// 3. Statistics & summary report.
-// 4. Chain explorer (block list, block details, wallet balances, transaction history).
-// 5. Avalanche demo for the report.
-//
-// File format: one "key value" per line, blocks between BLOCK ... ENDBLOCK. Text fields escape \n as \\n,
-// so the instructor can open the file in Notepad, edit any value by hand, and load it again.
-// IMPORTANT: loading ALWAYS installs the data, even if it was edited, and then runs verify_chain() so
-// the verifier can show the exact block + reason. (Private keys are stored too - this is a simulation.)
-// ============================================================================
 
-// ----------------------------- small helpers ------------------------------
 string save_escape(const string& s) {
 	string r;
 	for (size_t i = 0; i < s.size(); i++) {
