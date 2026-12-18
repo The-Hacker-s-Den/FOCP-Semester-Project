@@ -478,7 +478,7 @@ string paw_hash(string data) {
 	}
 
 	// final mixing so every input bit affects every output bit
-	// (constants are the MurmurHash3 finalizer, credit it in a comment and your report)
+	// (constants are the MurmurHash3 finalizer)
 	h ^= (h >> 33);
 	h *= 0xff51afd7ed558ccdULL;
 	h ^= (h >> 33);
