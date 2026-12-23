@@ -2,7 +2,15 @@
 
 ## Getting the Project:
 
-Make sure Git and a C++ compiler such as MinGW-w64 (with `g++` on your PATH) are installed. In PowerShell, run:
+To clone the repository and run the setup script in PowerShell, use:
+
+```powershell
+git clone https://github.com/The-Hacker-s-Den/FOCP-Semester-Project.git
+cd FOCP-Semester-Project
+.\pawchain.exe
+```
+
+Alternatively, with Git and a C++ compiler such as MinGW-w64 (with `g++` on your PATH) installed, build and run manually in PowerShell:
 
 ```powershell
 git clone https://github.com/The-Hacker-s-Den/FOCP-Semester-Project.git
@@ -10,6 +18,37 @@ cd FOCP-Semester-Project
 g++ main.cpp -o pawchain.exe
 .\pawchain.exe
 ```
+
+# Menu Guide:
+
+![PawChain main menu](Screenshots/Menu/Menu.png)
+
+Enter the number of an option at the prompt. Log in before using features that require an account.
+
+| Option | What it does |
+| --- | --- |
+| 1. Create Account | Registers a new user account. |
+| 2. Login | Signs in to an existing account. |
+| 3. Make Transaction | Opens options to send PAW Coins, transfer pet ownership, change pet details as an admin, or change your password. Coin transfers and adoption requests enter the mempool. |
+| 4. Register a pet | Lets the shelter manager register a pet. |
+| 5. View Blockchain | Displays the blockchain. |
+| 6. View Pets | Lists registered pets. |
+| 7. Tamper Demo | Demonstrates how changes to a block affect chain verification. |
+| 8. Exit | Shows the session statistics and closes the program. |
+| 9. PawLock | Reports a pet as lost or stolen, or unlocks a pet after verification. |
+| 10. View Mempool | Displays pending transactions. |
+| 11. Approve Adoption | Lets validators review and approve pending adoption requests. |
+| 12. Mine Block | Lets validators mine eligible transactions and verify the chain. |
+| 13. Save Blockchain | Saves the current project data. |
+| 14. Load Blockchain | Loads previously saved project data. |
+| 15. Statistics Report | Displays mining, transaction and wallet statistics. |
+| 16. Chain Explorer | Opens block listings, block details, wallet balances and account transaction history. |
+| 17. Avalanche Demo | Shows how a small input change affects the PAWHash output. |
+| 18. Tamper a Transaction | Demonstrates verification of changes to a transaction. |
+
+The Shelter Manager, Veterinarian and Welfare Officer can approve adoptions and mine blocks.
+
+
 # Test Cases:
 
 ## Test 01: Successful pet registration:
@@ -19,9 +58,9 @@ Expected result: After the shelter manager enters the pet's details, the program
 
 ### Screenshots
 
-![Successful pet registration](<Test Cases/Test 01/Test 01 Successful pet registration.png>)
+![Successful pet registration](<Screenshots/Test Cases/Test 01/Test 01 Successful pet registration.png>)
 
-![Pet registered confirmation](<Test Cases/Test 01/Test 01 Pet registered.png>)
+![Pet registered confirmation](<Screenshots/Test Cases/Test 01/Test 01 Pet registered.png>)
 
 
 ## Test 02: Unauthorized pet registration:
@@ -32,7 +71,7 @@ Expected result: The program denies the registration and displays `Only the shel
 
 ### Screenshot
 
-![Unauthorized pet registration denied](<Test Cases/Test 02/Test 02 Unauthorized Pet Registration.png>)
+![Unauthorized pet registration denied](<Screenshots/Test Cases/Test 02/Test 02 Unauthorized Pet Registration.png>)
 
 
 ## Test 03: Tamper Protection:
@@ -43,7 +82,7 @@ Expected result: The blockchain is valid before tampering. After changing a bloc
 
 ### Screenshot
 
-![Tamper detection showing the blockchain becoming invalid after a block is modified](<Test Cases/Test 03/Test 03 Tamper Detection.png>)
+![Tamper detection showing the blockchain becoming invalid after a block is modified](<Screenshots/Test Cases/Test 03/Test 03 Tamper Detection.png>)
 
 
 # Functions used in the project:
