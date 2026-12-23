@@ -8,6 +8,7 @@ To clone the repository and run the setup script in PowerShell, use:
 git clone https://github.com/The-Hacker-s-Den/FOCP-Semester-Project.git
 cd FOCP-Semester-Project
 .\pawchain.exe
+
 ```
 
 Alternatively, with Git and a C++ compiler such as MinGW-w64 (with `g++` on your PATH) installed, build and run manually in PowerShell:
@@ -17,6 +18,7 @@ git clone https://github.com/The-Hacker-s-Den/FOCP-Semester-Project.git
 cd FOCP-Semester-Project
 g++ main.cpp -o pawchain.exe
 .\pawchain.exe
+
 ```
 
 # Menu Guide:
